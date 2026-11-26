@@ -287,9 +287,8 @@ namespace IngameScript.Domain
         {
             ErrorMessage.AppendLine("===============================");
             ErrorMessage.AppendLine("No Remote Control block found!");
-            ErrorMessage.AppendLine("Place a RC on the grid facing forward.");
-            ErrorMessage.AppendLine("Or name a RC with Reference in it's name, facing forward, f");
-            ErrorMessage.AppendLine("in case you need RCs in different directions.");
+            ErrorMessage.AppendLine("Place a RC on the grid facing forward, or name a RC with Reference in it's name,");
+            ErrorMessage.AppendLine("facing forward, in case you need RCs in different directions.");
             ErrorMessage.AppendLine("===============================");
         }
 
