@@ -145,16 +145,17 @@ namespace IngameScript.Domain
                 }
                 else if (IsBlockType<IMyThrust>(block) != null)
                 {
+                    if (block.CubeGrid != Me.CubeGrid) continue;
                     Add(Thrusters, block); 
                     
                     string subtypeName = block.BlockDefinition.SubtypeName.ToLower();
-
                     if (subtypeName.Contains("ion")) Add(ionThrusters, block);
                     else if (subtypeName.Contains("atmo")) Add(atmoThrusters, block);
                     else if (subtypeName.Contains("hydro")) Add(hydroThrusters, block);
                 }
                 else if (IsBlockType<IMyGyro>(block) != null)
                 {
+                    if (block.CubeGrid != Me.CubeGrid) continue;
                     Add(Gyros, block);
                 }
                 else if (IsBlockType<IMyLandingGear>(block) != null)

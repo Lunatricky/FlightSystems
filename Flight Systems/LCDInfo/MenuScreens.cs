@@ -573,8 +573,8 @@ namespace IngameScript
         {
             int row = 1;
             spt.Add("Flight Systems");
-            spt.Add("Cruise control", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
             spt.Add("Fly to GPS", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
+            spt.Add("Cruise control", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
             spt.Add("Circumnavigate", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
             spt.Add("Vertical land", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
             if (gc.ShipType != ShipType.Atmo)
@@ -893,18 +893,18 @@ namespace IngameScript
             int row = 1;
             int selected = 0;
 
-            if (sb.CruiseToggle) selected = row;
+            if (sb.GpsToggle) selected = row;
+            if (selected == 0 && sb.CruiseToggle) selected = row;
+            row++;
+            if (selected == 0 && sb.CNavToggle) selected = row;
+            row++;
+            if (selected == 0 && sb.LandToggle) selected = row;
             row++;
             if (gc.ShipType != ShipType.Atmo)
             {
                 if (selected == 0 && sb.OrbitToggle) selected = row;
                 row++;
             }
-            if (selected == 0 && sb.CNavToggle) selected = row;
-            row++;
-            if (selected == 0 && sb.LandToggle) selected = row;
-            row++;
-            if (selected == 0 && sb.GpsToggle) selected = row;
             return selected;
         }
 
