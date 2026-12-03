@@ -269,6 +269,7 @@ namespace IngameScript
                 }
 
                 anyConnected = gc.IsAnyConnectorConnected();
+                SaveDockGps();
                 // Two connector passes to enter. One failed read does not dock and does not undock.
                 // A locked gear whose line matches Dock Trigger Tag joins connectorOpen as one hold.
                 bool connectorOpen = ConnectorSafeToDock(), gearDock = GearDocking();
@@ -2256,6 +2257,31 @@ namespace IngameScript
                     return true;
             }
             return false;
+        }
+
+        long gpsDockId;
+
+        // Save the connector we just docked to as a GPS. Fires once per new connection.
+        void SaveDockGps()
+        {
+            IMyShipConnector other = null;
+            foreach (var c in gc.Connectors)
+                if (!c.Closed && c.Status == MyShipConnectorStatus.Connected && c.OtherConnector != null)
+                    other = c.OtherConnector;
+            var id = other == null ? 0 : other.EntityId;
+            if (id == gpsDockId)
+                return;
+            gpsDockId = id;
+            if (other == null || !other.CubeGrid.IsStatic)
+                return;
+            var n = other.CustomName;
+            var i = n.IndexOf("connector", StringComparison.OrdinalIgnoreCase);
+            if (i >= 0)
+                n = n.Remove(i, 9);
+            n = n.Trim();
+            if (n.Length == 0 || !char.IsLetter(n[0]))
+                n = other.CubeGrid.CustomName;
+            ic.AddGps(other.GetPosition(), n.Replace(':', ' '));
         }
 
         // Own connector is a trigger by group or by tag. A pad group wins over the trigger group.

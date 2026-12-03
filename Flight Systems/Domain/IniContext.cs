@@ -949,17 +949,23 @@ namespace IngameScript.Domain
 
         public bool CreateGpsHere(GridContext grid)
         {
-            if (grid == null || grid.Controller == null || grid.Controller.Closed || gc.Me == null)
+            if (grid == null || grid.Controller == null || grid.Controller.Closed)
+                return false;
+            return AddGps(grid.Controller.GetPosition(), gps.NextMarkName());
+        }
+
+        public bool AddGps(Vector3D here, string name)
+        {
+            if (gc.Me == null)
                 return false;
 
-            var here = grid.Controller.GetPosition();
             var x = Math.Round(here.X, 1, MidpointRounding.AwayFromZero);
             var y = Math.Round(here.Y, 1, MidpointRounding.AwayFromZero);
             var z = Math.Round(here.Z, 1, MidpointRounding.AwayFromZero);
-            if (gps.Near(here) || gps.Near(new Vector3D(x, y, z)))
+            if (gps.HasName(name) || gps.Near(here) || gps.Near(new Vector3D(x, y, z)))
                 return false;
 
-            var line = string.Format("GPS:{0}:{1:0.0}:{2:0.0}:{3:0.0}:#FF75C9F1:", gps.NextMarkName(), x, y, z);
+            var line = string.Format("GPS:{0}:{1:0.0}:{2:0.0}:{3:0.0}:#FF75C9F1:", name, x, y, z);
             var updated = GpsStore.AddPoint(gc.Me.CustomData ?? "", line);
             if (updated == null)
                 return false;

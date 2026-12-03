@@ -329,7 +329,7 @@ namespace IngameScript.Domain
             items.Insert(at, wp);
         }
 
-        bool HasName(string name)
+        public bool HasName(string name)
         {
             for (int i = 0; i < items.Count; i++)
             {
