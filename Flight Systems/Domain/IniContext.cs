@@ -450,7 +450,7 @@ namespace IngameScript.Domain
 
             //NamesTagsSection
             var tempGridName = ini.Get(GridSection, INI_GRID_NAME).ToString(gc.GridName);
-            gc.GridName = string.IsNullOrWhiteSpace(tempGridName) ? gc.GridName : tempGridName;
+            gc.GridName = Hlp.W(tempGridName) ? gc.GridName : tempGridName;
 
             dockGroup = ini.Get(DockSection, INI_DOCK_GROUP).ToString(DockGroupTag);
             controllerTag = ini.Get(GridSection, INI_CONTROLLER_TAG).ToString(ControllerTag);
@@ -567,7 +567,7 @@ namespace IngameScript.Domain
         static bool TryParseRgb(string text, out Color color)
         {
             color = new Color(0, 0, 0);
-            if (string.IsNullOrEmpty(text))
+            if (Hlp.E(text))
                 return false;
 
             int i = 0, r, g, b;
@@ -916,8 +916,8 @@ namespace IngameScript.Domain
         {
             for (int i = 0; i < snapKey.Count; i++)
             {
-                if (string.Equals(snapSection[i], section, StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(snapKey[i], key, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(snapSection[i], section, Hlp.OC)
+                    && string.Equals(snapKey[i], key, Hlp.OC))
                     return i;
             }
             return -1;
@@ -928,8 +928,8 @@ namespace IngameScript.Domain
             if (!forceColorWrite && FindSnap(SurfaceColorsSection, key) < 0)
             {
                 if (pendingSection == null
-                    || !string.Equals(pendingSection, SurfaceColorsSection, StringComparison.OrdinalIgnoreCase)
-                    || !string.Equals(pendingKey, key, StringComparison.OrdinalIgnoreCase))
+                    || !string.Equals(pendingSection, SurfaceColorsSection, Hlp.OC)
+                    || !string.Equals(pendingKey, key, Hlp.OC))
                     return;
             }
             SetKept(SurfaceColorsSection, key, FormatRgb(color));
@@ -938,8 +938,8 @@ namespace IngameScript.Domain
         void SetKept(string section, string key, string fallback)
         {
             if (pendingSection != null
-                && string.Equals(section, pendingSection, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(key, pendingKey, StringComparison.OrdinalIgnoreCase))
+                && string.Equals(section, pendingSection, Hlp.OC)
+                && string.Equals(key, pendingKey, Hlp.OC))
             {
                 ini.Set(section, key, pendingValue);
                 return;
@@ -951,12 +951,12 @@ namespace IngameScript.Domain
 
         static bool OwnedSection(string section)
         {
-            return string.Equals(section, GridSection, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(section, DockSection, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(section, ToggleSection, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(section, ParamsSection, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(section, SurfaceColorsSection, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(section, CommandSection, StringComparison.OrdinalIgnoreCase);
+            return string.Equals(section, GridSection, Hlp.OC)
+                || string.Equals(section, DockSection, Hlp.OC)
+                || string.Equals(section, ToggleSection, Hlp.OC)
+                || string.Equals(section, ParamsSection, Hlp.OC)
+                || string.Equals(section, SurfaceColorsSection, Hlp.OC)
+                || string.Equals(section, CommandSection, Hlp.OC);
         }
 
         void WriteForeign()
@@ -966,7 +966,7 @@ namespace IngameScript.Domain
                 var section = snapSection[i];
                 if (OwnedSection(section))
                     continue;
-                if (section.StartsWith(FLIGHT_SYSTEMS + ": ", StringComparison.OrdinalIgnoreCase))
+                if (section.StartsWith(FLIGHT_SYSTEMS + ": ", Hlp.OC))
                     continue;
                 ini.Set(section, snapKey[i], snapValue[i]);
             }
@@ -1002,7 +1002,7 @@ namespace IngameScript.Domain
             for (int i = 0; i < list.Count; i++)
             {
                 var connector = list[i];
-                if (connector == null || connector.Closed)
+                if (Hlp.D(connector))
                     continue;
                 if (StaticConnectorStamp.HasExactLine(connector.CustomData, HomeConnectorTag))
                     return connector;

@@ -9,7 +9,7 @@ namespace IngameScript.Utils
         public static bool TryParseGPS(string gps, out Vector3D v)
         {
             v = new Vector3D();
-            if (string.IsNullOrWhiteSpace(gps)) return false;
+            if (Hlp.W(gps)) return false;
             if (!gps.StartsWith("GPS:")) return false;
 
             var parts = gps.Split(':');

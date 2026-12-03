@@ -24,7 +24,7 @@ namespace IngameScript.Domain
         public void LoadText(string text)
         {
             items.Clear();
-            if (string.IsNullOrEmpty(text))
+            if (Hlp.E(text))
                 return;
 
             int header = FindLine(text, 0, LibraryHeader);
@@ -75,7 +75,7 @@ namespace IngameScript.Domain
 
         public static string RemoveKey(string text, int keyNumber)
         {
-            if (string.IsNullOrEmpty(text) || keyNumber <= 0)
+            if (Hlp.E(text) || keyNumber <= 0)
                 return null;
             if (FindLine(text, 0, LibraryHeader) < 0)
                 return null;
@@ -268,7 +268,7 @@ namespace IngameScript.Domain
             x = 0;
             y = 0;
             z = 0;
-            if (string.IsNullOrEmpty(line))
+            if (Hlp.E(line))
                 return false;
 
             var parts = line.Split(':');
@@ -313,7 +313,7 @@ namespace IngameScript.Domain
 
         static bool IsCount(string key)
         {
-            return string.Equals(key, "Count", StringComparison.OrdinalIgnoreCase);
+            return string.Equals(key, "Count", Hlp.OC);
         }
 
         static bool IsSectionHeader(string trimmed)

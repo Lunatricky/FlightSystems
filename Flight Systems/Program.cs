@@ -105,7 +105,7 @@ namespace IngameScript
             if (dockPressCount > 0 && ticksSinceDockPress <= 120)
                 ticksSinceDockPress++;
 
-            if (!string.IsNullOrEmpty(argument))
+            if (!Hlp.E(argument))
             {
                 foreach (var param in ic.IniParamList)
                 {
@@ -404,7 +404,7 @@ namespace IngameScript
 
             var hasIniChanged = ic.ParseIni();
 
-            if (!string.IsNullOrWhiteSpace(gc.GridName) && !gc.GridName.Contains(" Grid "))
+            if (!Hlp.W(gc.GridName) && !gc.GridName.Contains(" Grid "))
             {
                 gc.Me.CubeGrid.CustomName = gc.GridName;
             }
@@ -555,7 +555,7 @@ namespace IngameScript
                 gc.Antennas.ForEach(b => { if (b != null) b.Enabled = false; });
                 if (gc.Antennas.Count > 0)
                 {
-                    var firstValid = gc.Antennas.FirstOrDefault(b => b != null && !b.Closed);
+                    var firstValid = gc.Antennas.FirstOrDefault(b => !Hlp.D(b));
                     if (firstValid != null) firstValid.Enabled = true;
                 }
             }
@@ -578,7 +578,7 @@ namespace IngameScript
             }
 
             ic.SaveCommand(command);
-            if (gc.Controller == null || gc.Controller.Closed)
+            if (Hlp.D(gc.Controller))
             {
                 if (command.State == MainState.Reload)
                     ReloadGridContext(gc, ic);
@@ -832,7 +832,7 @@ namespace IngameScript
             for (int i = 0; i < gc.Cockpits.Count; i++)
             {
                 var seat = gc.Cockpits[i];
-                if (seat != null && !seat.Closed && seat.IsUnderControl)
+                if (!Hlp.D(seat) && seat.IsUnderControl)
                     return true;
             }
             return false;
@@ -854,7 +854,7 @@ namespace IngameScript
             for (int i = 0; i < gc.Controllers.Count; i++)
             {
                 var seat = gc.Controllers[i];
-                if (seat != null && !seat.Closed && seat.IsUnderControl)
+                if (!Hlp.D(seat) && seat.IsUnderControl)
                     return true;
             }
             return false;
@@ -1181,7 +1181,7 @@ namespace IngameScript
                 return false;
 
             var cam = grid.RayCamera;
-            if (cam == null || cam.Closed)
+            if (Hlp.D(cam))
                 return false;
 
             if (!cam.Enabled)
@@ -1229,7 +1229,7 @@ namespace IngameScript
             if (grid == null)
                 return;
             var cam = grid.RayCamera;
-            if (cam == null || cam.Closed)
+            if (Hlp.D(cam))
                 return;
             cam.EnableRaycast = false;
         }
@@ -1352,7 +1352,7 @@ namespace IngameScript
             for (int i = 0; i < grid.UpwardThrusters.Count; i++)
             {
                 var up = grid.UpwardThrusters[i];
-                if (up == null || up.Closed)
+                if (Hlp.D(up))
                     continue;
                 up.Enabled = true;
                 up.ThrustOverridePercentage = 1f;
@@ -1919,7 +1919,7 @@ namespace IngameScript
             for (int i = 0; i < gc.Gears.Count; i++)
             {
                 var gear = gc.Gears[i];
-                if (gear != null && !gear.Closed && gear.LockMode == LandingGearMode.ReadyToLock)
+                if (!Hlp.D(gear) && gear.LockMode == LandingGearMode.ReadyToLock)
                     return true;
             }
             return OnGround(gc, above, target);
@@ -1993,7 +1993,7 @@ namespace IngameScript
                 return 0;
             Vector3D down = Vector3D.Normalize(pc.NaturalGravity), remote = grid.Controller.GetPosition();
             var home = IniContext.HomeConnector(grid);
-            if (home != null && !home.Closed)
+            if (!Hlp.D(home))
             {
                 var drop = (remote - home.GetPosition()).Dot(down);
                 if (drop < 0)
@@ -2005,7 +2005,7 @@ namespace IngameScript
             for (int i = 0; i < grid.Gears.Count; i++)
             {
                 var gear = grid.Gears[i];
-                if (gear == null || gear.Closed)
+                if (Hlp.D(gear))
                     continue;
                 var drop = (remote - gear.GetPosition()).Dot(down);
                 if (drop > lowest)
@@ -2092,7 +2092,7 @@ namespace IngameScript
         {
             downHave = false;
             lastDownTick = -10;
-            if (downCam == null || downCam.Closed)
+            if (Hlp.D(downCam))
             {
                 downCam = null;
                 return;
@@ -2115,7 +2115,7 @@ namespace IngameScript
             for (int i = 0; i < constructGears.Count; i++)
             {
                 var gear = constructGears[i];
-                if (gear == null || gear.Closed)
+                if (Hlp.D(gear))
                     continue;
             }
         }
@@ -2135,7 +2135,7 @@ namespace IngameScript
             for (int i = 0; i < constructConnectors.Count; i++)
             {
                 var connector = constructConnectors[i];
-                if (connector == null || connector.Closed)
+                if (Hlp.D(connector))
                     continue;
                 StaticConnectorStamp.StripLegacyLines(connector);
             }
@@ -2176,7 +2176,7 @@ namespace IngameScript
         void FillGearGroup(List<IMyLandingGear> dest, string groupName)
         {
             dest.Clear();
-            if (string.IsNullOrEmpty(groupName) || gc.GridTS == null)
+            if (Hlp.E(groupName) || gc.GridTS == null)
                 return;
             var group = gc.GridTS.GetBlockGroupWithName(groupName);
             if (group == null)
@@ -2190,7 +2190,7 @@ namespace IngameScript
             for (int i = 0; i < blocks.Count; i++)
             {
                 T block = blocks[i];
-                if (block == null || block.Closed)
+                if (Hlp.D(block))
                     continue;
                 dest.Add(block.EntityId);
             }
@@ -2221,7 +2221,7 @@ namespace IngameScript
         void FillConnectorGroup(List<IMyShipConnector> dest, string groupName)
         {
             dest.Clear();
-            if (string.IsNullOrEmpty(groupName))
+            if (Hlp.E(groupName))
                 return;
             var group = gc.GridTS.GetBlockGroupWithName(groupName);
             if (group == null)
@@ -2234,7 +2234,7 @@ namespace IngameScript
             for (int i = 0; i < list.Count; i++)
             {
                 var member = list[i];
-                if (member != null && !member.Closed && member.EntityId == entityId)
+                if (!Hlp.D(member) && member.EntityId == entityId)
                     return true;
             }
             return false;
@@ -2251,7 +2251,7 @@ namespace IngameScript
             for (int i = 0; i < ownGridConnectors.Count; i++)
             {
                 var connector = ownGridConnectors[i];
-                if (connector == null || connector.Closed)
+                if (Hlp.D(connector))
                     continue;
                 StaticConnectorStamp.WriteStatic(connector, on);
             }
@@ -2265,7 +2265,7 @@ namespace IngameScript
         bool GearIgnored(IMyLandingGear gear)
         {
             var tag = ic.IgnoreTag;
-            if (string.IsNullOrEmpty(tag))
+            if (Hlp.E(tag))
                 return false;
             if (gear.CustomName != null && gear.CustomName.Contains(tag))
                 return true;
@@ -2285,7 +2285,7 @@ namespace IngameScript
             for (int i = 0; i < gc.Gears.Count; i++)
             {
                 var gear = gc.Gears[i];
-                if (gear == null || gear.Closed || !gear.IsLocked || GearIgnored(gear))
+                if (Hlp.D(gear) || !gear.IsLocked || GearIgnored(gear))
                     continue;
                 if (GearInTriggerGroup(gear.EntityId))
                     return true;
@@ -2300,7 +2300,7 @@ namespace IngameScript
             for (int g = 0; g < dockTriggerGroup.Count; g++)
             {
                 var member = dockTriggerGroup[g];
-                if (member != null && !member.Closed && member.EntityId == entityId)
+                if (!Hlp.D(member) && member.EntityId == entityId)
                     return true;
             }
             return false;
@@ -2319,7 +2319,7 @@ namespace IngameScript
             for (int i = 0; i < gc.Connectors.Count; i++)
             {
                 var connector = gc.Connectors[i];
-                if (connector == null || connector.Closed)
+                if (Hlp.D(connector))
                     continue;
                 if (connector.Status != MyShipConnectorStatus.Connected)
                     continue;
@@ -2327,7 +2327,7 @@ namespace IngameScript
                     return true;
 
                 var other = connector.OtherConnector;
-                if (other == null || other.Closed)
+                if (Hlp.D(other))
                     continue;
                 if (ConnectorIsPad(other, pad))
                     return true;
@@ -2409,7 +2409,7 @@ namespace IngameScript
             for (int i = 0; i < gc.Connectors.Count; i++)
             {
                 var connector = gc.Connectors[i];
-                if (connector == null || connector.Closed)
+                if (Hlp.D(connector))
                     continue;
                 if (!ConnectorIsTrigger(connector, trigger, pad))
                     continue;
@@ -2423,7 +2423,7 @@ namespace IngameScript
             for (int i = 0; i < gc.Gears.Count; i++)
             {
                 var g = gc.Gears[i];
-                if (g == null || g.Closed)
+                if (Hlp.D(g))
                     continue;
                 if (g.IsLocked || g.LockMode == LandingGearMode.ReadyToLock)
                     return true;
@@ -2454,7 +2454,7 @@ namespace IngameScript
             for (int i = 0; i < gc.Gears.Count; i++)
             {
                 var g = gc.Gears[i];
-                if (g == null || g.Closed)
+                if (Hlp.D(g))
                     continue;
 
                 g.Enabled = true;

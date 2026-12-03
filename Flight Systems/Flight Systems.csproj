@@ -64,6 +64,7 @@
     <Compile Include="UseCases\CommandParam.cs" />
     <Compile Include="Utils\ColorMap.cs" />
     <Compile Include="Utils\UtilsHelpder.cs" />
+    <Compile Include="Utils\Hlp.cs" />
     <Compile Include="Utils\VectorHelper.cs" />
     <Compile Include="Domain\GridContext.cs" />
     <Compile Include="UseCases\RenameSubgrids.cs" />

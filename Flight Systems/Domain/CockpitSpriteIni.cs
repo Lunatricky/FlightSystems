@@ -55,7 +55,7 @@ namespace IngameScript.Domain
 
         public void WriteSlot(IMyTerminalBlock block, string key, int index)
         {
-            if (block == null || block.Closed || string.IsNullOrEmpty(key))
+            if (Hlp.D(block) || Hlp.E(key))
                 return;
 
             ini.Clear();
@@ -75,7 +75,7 @@ namespace IngameScript.Domain
         public static bool TryParseSlot(string value, int surfaceCount, out int index)
         {
             index = -1;
-            if (string.IsNullOrWhiteSpace(value))
+            if (Hlp.W(value))
                 return false;
 
             int parsed;

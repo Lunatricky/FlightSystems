@@ -1046,7 +1046,7 @@ namespace IngameScript
 
         void ToggleShown(IMyTerminalBlock block, IniContext ic, GridContext gc)
         {
-            if (block == null || block.Closed)
+            if (Hlp.D(block))
                 return;
 
             if (dockKind == DockBlockKind.HomeConnector)
@@ -1100,7 +1100,7 @@ namespace IngameScript
 
         void ToggleHome(IMyShipConnector chosen, GridContext gc)
         {
-            if (chosen == null || chosen.Closed || gc == null || gc.GridTS == null || gc.Me == null)
+            if (Hlp.D(chosen) || gc == null || gc.GridTS == null || gc.Me == null)
                 return;
 
             var line = IniContext.HomeConnectorTag;
@@ -1110,7 +1110,7 @@ namespace IngameScript
             for (int i = 0; i < connectorScan.Count; i++)
             {
                 var connector = connectorScan[i];
-                if (connector == null || connector.Closed || !connector.IsSameConstructAs(gc.Me))
+                if (Hlp.D(connector) || !connector.IsSameConstructAs(gc.Me))
                     continue;
                 if (clear || connector.EntityId != chosen.EntityId)
                     StaticConnectorStamp.RemoveLine(connector, line);
@@ -1171,7 +1171,7 @@ namespace IngameScript
 
         bool TakeBlock(IMyTerminalBlock block, GridContext gc, string ignore)
         {
-            if (block == null || block.Closed || gc.Me == null)
+            if (Hlp.D(block) || gc.Me == null)
                 return false;
             if (!block.IsSameConstructAs(gc.Me))
                 return false;
@@ -1180,7 +1180,7 @@ namespace IngameScript
 
         static bool BlockIgnored(IMyTerminalBlock block, string tag)
         {
-            if (string.IsNullOrEmpty(tag))
+            if (Hlp.E(tag))
                 return false;
             if (block.CustomName != null && block.CustomName.Contains(tag))
                 return true;
@@ -1191,7 +1191,7 @@ namespace IngameScript
         void FillGearGroup(GridContext gc, string groupName)
         {
             gearGroup.Clear();
-            if (gc.GridTS == null || string.IsNullOrEmpty(groupName))
+            if (gc.GridTS == null || Hlp.E(groupName))
                 return;
             var group = gc.GridTS.GetBlockGroupWithName(groupName);
             if (group == null)
@@ -1202,7 +1202,7 @@ namespace IngameScript
         void FillConnectorGroup(GridContext gc, string groupName)
         {
             connectorGroup.Clear();
-            if (gc.GridTS == null || string.IsNullOrEmpty(groupName))
+            if (gc.GridTS == null || Hlp.E(groupName))
                 return;
             var group = gc.GridTS.GetBlockGroupWithName(groupName);
             if (group == null)
@@ -1215,7 +1215,7 @@ namespace IngameScript
             for (int i = 0; i < gearGroup.Count; i++)
             {
                 var member = gearGroup[i];
-                if (member != null && !member.Closed && member.EntityId == entityId)
+                if (!Hlp.D(member) && member.EntityId == entityId)
                     return true;
             }
             return false;
@@ -1226,7 +1226,7 @@ namespace IngameScript
             for (int i = 0; i < connectorGroup.Count; i++)
             {
                 var member = connectorGroup[i];
-                if (member != null && !member.Closed && member.EntityId == entityId)
+                if (!Hlp.D(member) && member.EntityId == entityId)
                     return true;
             }
             return false;
@@ -1323,7 +1323,7 @@ namespace IngameScript
             {
                 var block = surfaceBlocks[picked];
                 surfaceIndex = surfaceIndexes[picked];
-                if (block != null && !block.Closed)
+                if (!Hlp.D(block))
                 {
                     blockId = block.EntityId;
                     current = SurfaceAt(block, surfaceIndex);
@@ -1356,14 +1356,14 @@ namespace IngameScript
         static string SurfaceLabel(string name, int index)
         {
             var num = index.ToString();
-            if (string.IsNullOrEmpty(name))
+            if (Hlp.E(name))
                 return num;
             return name + " " + num;
         }
 
         void AssignSurface(IMyTerminalBlock block, int surfaceIndex, IniContext ic, GridContext gc)
         {
-            if (block == null || block.Closed || ic == null || gc == null)
+            if (Hlp.D(block) || ic == null || gc == null)
                 return;
 
             var cockpit = block as IMyCockpit;
@@ -1379,7 +1379,7 @@ namespace IngameScript
                 return;
 
             var tag = SlotTag(ic, screenSlot);
-            if (string.IsNullOrEmpty(tag))
+            if (Hlp.E(tag))
                 return;
             StripTag(gc, panel.EntityId, tag);
             AppendTag(panel, tag);
@@ -1406,7 +1406,7 @@ namespace IngameScript
 
         void StripTag(GridContext gc, long keepId, string tag)
         {
-            if (gc.GridTS == null || gc.Me == null || string.IsNullOrEmpty(tag))
+            if (gc.GridTS == null || gc.Me == null || Hlp.E(tag))
                 return;
 
             tagScan.Clear();
@@ -1414,7 +1414,7 @@ namespace IngameScript
             for (int i = 0; i < tagScan.Count; i++)
             {
                 var block = tagScan[i];
-                if (block == null || block.Closed || block.EntityId == keepId)
+                if (Hlp.D(block) || block.EntityId == keepId)
                     continue;
                 if (block is IMyCockpit)
                     continue;
@@ -1468,7 +1468,7 @@ namespace IngameScript
             for (int i = 0; i < providerScan.Count; i++)
             {
                 var block = providerScan[i];
-                if (block == null || block.Closed || !block.IsSameConstructAs(gc.Me))
+                if (Hlp.D(block) || !block.IsSameConstructAs(gc.Me))
                     continue;
                 var provider = block as IMyTextSurfaceProvider;
                 if (provider == null)

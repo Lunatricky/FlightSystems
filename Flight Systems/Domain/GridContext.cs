@@ -86,7 +86,7 @@ namespace IngameScript.Domain
             Me = me;
             IsLG = Me.CubeGrid.GridSizeEnum == MyCubeSize.Large;
             var tempGridName = Me.CubeGrid.CustomName;
-            if (!string.IsNullOrWhiteSpace(tempGridName) && !tempGridName.Contains(" Grid "))
+            if (!Hlp.W(tempGridName) && !tempGridName.Contains(" Grid "))
                 GridName = tempGridName;
             else GridName = "temp";
         }
@@ -128,7 +128,7 @@ namespace IngameScript.Domain
                     remote.ControlThrusters = true;
                     remote.IsMainCockpit = false;
                     var remoteName = remote.CustomName;
-                    if (Controller == null && remoteName != null && remoteName.IndexOf(ic.ControllerTag, StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (Controller == null && remoteName != null && remoteName.IndexOf(ic.ControllerTag, Hlp.OC) >= 0)
                         Controller = remote;
                     Controllers.Add(remote);
                 }
@@ -170,7 +170,7 @@ namespace IngameScript.Domain
                 {
                     var antenna = (IMyRadioAntenna)block;
                     Antennas.Add(antenna);
-                    if (string.IsNullOrEmpty(antenna.HudText)) antenna.HudText = GridName;
+                    if (Hlp.E(antenna.HudText)) antenna.HudText = GridName;
                 }
                 else
                 {
@@ -206,7 +206,7 @@ namespace IngameScript.Domain
             else ShipType = ShipType.Interplanetary;
 
             var tempGridName = Me.CubeGrid.CustomName;
-            if (!string.IsNullOrWhiteSpace(tempGridName) && !tempGridName.Contains(" Grid "))
+            if (!Hlp.W(tempGridName) && !tempGridName.Contains(" Grid "))
                 GridName = tempGridName;
             else GridName = ShipType.ToString();
 
@@ -233,11 +233,11 @@ namespace IngameScript.Domain
             for (int i = 0; i < cameras.Count; i++)
             {
                 var cam = cameras[i];
-                if (cam == null || cam.Closed)
+                if (Hlp.D(cam))
                     continue;
 
                 var name = cam.CustomName ?? "";
-                if (!string.IsNullOrEmpty(tag) && name.Contains(tag))
+                if (!Hlp.E(tag) && name.Contains(tag))
                 {
                     rayCamera = cam;
                     break;
@@ -256,14 +256,14 @@ namespace IngameScript.Domain
         // Same ray tag. Already facing gravity, within RaycastConeLimit radians. Do not aim the forward camera.
         public IMyCameraBlock FindDownCamera(string tag, Vector3D gravity)
         {
-            if (string.IsNullOrEmpty(tag) || gravity.LengthSquared() < 1e-6)
+            if (Hlp.E(tag) || gravity.LengthSquared() < 1e-6)
                 return null;
 
             var down = Vector3D.Normalize(gravity);
             for (int i = 0; i < cameras.Count; i++)
             {
                 var cam = cameras[i];
-                if (cam == null || cam.Closed || !cam.Enabled || !cam.IsFunctional)
+                if (Hlp.D(cam) || !cam.Enabled || !cam.IsFunctional)
                     continue;
                 var name = cam.CustomName ?? "";
                 if (!name.Contains(tag))
@@ -380,7 +380,7 @@ namespace IngameScript.Domain
                     continue;
 
                 var name = block.CustomName ?? "";
-                if (string.IsNullOrEmpty(cockpitTag) || !name.Contains(cockpitTag))
+                if (Hlp.E(cockpitTag) || !name.Contains(cockpitTag))
                     continue;
 
                 seenCockpits.Add(cockpit.EntityId);
@@ -412,7 +412,7 @@ namespace IngameScript.Domain
                 var cockpit = block as IMyCockpit;
                 if (cockpit != null)
                 {
-                    if (!string.IsNullOrEmpty(cockpitTag) && name.Contains(cockpitTag))
+                    if (!Hlp.E(cockpitTag) && name.Contains(cockpitTag))
                     {
                         seenCockpits.Add(cockpit.EntityId);
                         BindTaggedCockpit(cockpit);
@@ -420,9 +420,9 @@ namespace IngameScript.Domain
                     continue;
                 }
 
-                var tagged1 = !string.IsNullOrEmpty(lcd1Tag) && name.Contains(lcd1Tag);
-                var tagged2 = !string.IsNullOrEmpty(lcd2Tag) && name.Contains(lcd2Tag);
-                var taggedS = !string.IsNullOrEmpty(lcdMenuTag) && name.Contains(lcdMenuTag);
+                var tagged1 = !Hlp.E(lcd1Tag) && name.Contains(lcd1Tag);
+                var tagged2 = !Hlp.E(lcd2Tag) && name.Contains(lcd2Tag);
+                var taggedS = !Hlp.E(lcdMenuTag) && name.Contains(lcdMenuTag);
 
                 if (tagged1 || tagged2 || taggedS)
                 {
@@ -452,7 +452,7 @@ namespace IngameScript.Domain
 
         public void WriteCockpitSlot(IMyCockpit cockpit, string key, int index)
         {
-            if (cockpit == null || cockpit.Closed)
+            if (Hlp.D(cockpit))
                 return;
             GetCockpitSpriteIni(cockpit).WriteSlot(cockpit, key, index);
         }
@@ -508,7 +508,7 @@ namespace IngameScript.Domain
             {
                 var block = (IMyTerminalBlock)provider;
                 string name = block.CustomName ?? "", data = block.CustomData ?? "";
-                if (!string.IsNullOrEmpty(ignoreTag) && (name.Contains(ignoreTag) || data.Contains(ignoreTag)) && block != Me)
+                if (!Hlp.E(ignoreTag) && (name.Contains(ignoreTag) || data.Contains(ignoreTag)) && block != Me)
                     continue;
 
                 var panel = block as IMyTextPanel;
@@ -623,7 +623,7 @@ namespace IngameScript.Domain
             GetSameConstructBlocks(Batteries, ignoreTag);
 
             // Backup Battery
-            if (BackupBattery == null || BackupBattery.Closed)
+            if (Hlp.D(BackupBattery))
             {
                 foreach (var battery in Batteries)
                 {
@@ -636,7 +636,7 @@ namespace IngameScript.Domain
                 Batteries.Remove(BackupBattery);
             }
 
-            if ((BackupBattery == null || BackupBattery.Closed) && Batteries.Count > 1)
+            if ((Hlp.D(BackupBattery)) && Batteries.Count > 1)
             { 
                 foreach (var battery in Batteries)
                 {
@@ -731,7 +731,7 @@ namespace IngameScript.Domain
         bool IsHydrogenTank(IMyGasTank tank)
         {
             return tank.BlockDefinition.SubtypeName
-                .IndexOf("Hydrogen", StringComparison.OrdinalIgnoreCase) >= 0;
+                .IndexOf("Hydrogen", Hlp.OC) >= 0;
         }
 
         public ShipType ShipType
@@ -867,7 +867,7 @@ namespace IngameScript.Domain
         public void GetSameConstructBlocks<T>(List<T> list, string __ignoreTag = "") where T : class, IMyTerminalBlock
         {
             list.Clear();
-            var hasIgnore = !string.IsNullOrEmpty(__ignoreTag);
+            var hasIgnore = !Hlp.E(__ignoreTag);
             GridTS.GetBlocksOfType(list, block =>
                 block.IsSameConstructAs(Me)
                 && (!hasIgnore || !block.CustomName.Contains(__ignoreTag))
@@ -878,7 +878,7 @@ namespace IngameScript.Domain
         public void GetOwnGridBlocks<T>(List<T> list, string __ignoreTag = "") where T : class, IMyTerminalBlock
         {
             list.Clear();
-            var hasIgnore = !string.IsNullOrEmpty(__ignoreTag);
+            var hasIgnore = !Hlp.E(__ignoreTag);
             GridTS.GetBlocksOfType(list, block =>
                 block.CubeGrid == Me.CubeGrid
                 && (!hasIgnore || !block.CustomName.Contains(__ignoreTag))
@@ -913,7 +913,7 @@ namespace IngameScript.Domain
             for (int i = 0; i < thrusters.Count; i++)
             {
                 var t = thrusters[i];
-                if (t == null || t.Closed)
+                if (Hlp.D(t))
                     continue;
                 t.ThrustOverridePercentage = 0f;
                 t.Enabled = true;

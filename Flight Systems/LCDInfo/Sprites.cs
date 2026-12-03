@@ -622,7 +622,7 @@ namespace IngameScript
                 panel.Alignment = align;
 
             var name = panel.Name;
-            var transparent = ic.TransparentLCD && name != null && name.IndexOf("transparent", StringComparison.OrdinalIgnoreCase) >= 0;
+            var transparent = ic.TransparentLCD && name != null && name.IndexOf("transparent", Hlp.OC) >= 0;
             panel.BackgroundColor = transparent ? Color.Black : ic.LcdBackgroundColor;
             panel.FontColor = ic.LcdFontColor;
         }
@@ -690,7 +690,7 @@ namespace IngameScript
             PrepareText(panel, TextAlignment.CENTER);
 
             var font = panel.Font;
-            if (string.IsNullOrEmpty(font))
+            if (Hlp.E(font))
                 font = "DEBUG";
             measure.Clear();
             measure.Append('A');
@@ -862,7 +862,7 @@ namespace IngameScript
 
         static string Truncate(string line, int maxChars)
         {
-            if (string.IsNullOrEmpty(line) || line.Length <= maxChars)
+            if (Hlp.E(line) || line.Length <= maxChars)
                 return line;
             if (maxChars < 3)
                 return line.Substring(0, maxChars);

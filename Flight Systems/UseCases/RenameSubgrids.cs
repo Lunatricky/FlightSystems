@@ -49,7 +49,7 @@ namespace IngameScript
             for (int i = 0; i < allBlocks.Count; i++)
             {
                 var block = allBlocks[i];
-                if (block == null || block.Closed)
+                if (Hlp.D(block))
                     continue;
                 if (block.CubeGrid != current)
                     continue;

@@ -19,7 +19,7 @@ namespace IngameScript
 
         public static void StripLegacyLines(IMyTerminalBlock block)
         {
-            if (block == null || block.Closed)
+            if (Hlp.D(block))
                 return;
             RemoveExactLineFrom(block, LegacyDockMe);
             RemoveExactLineFrom(block, LegacyDockOther);
@@ -29,7 +29,7 @@ namespace IngameScript
         // Own-grid connectors only. An arm on a rotor is left alone.
         public static void WriteStatic(IMyTerminalBlock block, bool on)
         {
-            if (block == null || block.Closed)
+            if (Hlp.D(block))
                 return;
 
             string data = block.CustomData ?? "", next = TryWriteIni(data, on);
@@ -41,7 +41,7 @@ namespace IngameScript
 
         public static bool ReadsStatic(string data)
         {
-            if (string.IsNullOrEmpty(data))
+            if (Hlp.E(data))
                 return false;
 
             parsed.Clear();
@@ -173,7 +173,7 @@ namespace IngameScript
 
         static bool IsStaticAssignment(string line)
         {
-            if (string.IsNullOrEmpty(line) || line.Length < 7)
+            if (Hlp.E(line) || line.Length < 7)
                 return false;
             return line.StartsWith("Static=") || line.StartsWith("static=") || line.StartsWith("STATIC=");
         }
@@ -201,7 +201,7 @@ namespace IngameScript
 
         public static bool HasExactLine(string data, string line)
         {
-            if (string.IsNullOrEmpty(data) || string.IsNullOrEmpty(line))
+            if (Hlp.E(data) || Hlp.E(line))
                 return false;
 
             int i = 0;
@@ -221,7 +221,7 @@ namespace IngameScript
 
         public static void AppendLine(IMyTerminalBlock block, string line)
         {
-            if (block == null || block.Closed || string.IsNullOrEmpty(line))
+            if (Hlp.D(block) || Hlp.E(line))
                 return;
             var data = block.CustomData ?? "";
             if (HasExactLine(data, line))
@@ -231,7 +231,7 @@ namespace IngameScript
 
         public static void RemoveLine(IMyTerminalBlock block, string line)
         {
-            if (block == null || block.Closed)
+            if (Hlp.D(block))
                 return;
             RemoveExactLineFrom(block, line);
         }
@@ -248,7 +248,7 @@ namespace IngameScript
 
         public static string AppendExactLine(string data, string line)
         {
-            if (string.IsNullOrEmpty(data))
+            if (Hlp.E(data))
                 return line;
             if (data[data.Length - 1] == '\n')
                 return data + line;
@@ -257,7 +257,7 @@ namespace IngameScript
 
         public static string RemoveExactLine(string data, string line)
         {
-            if (string.IsNullOrEmpty(data) || !HasExactLine(data, line))
+            if (Hlp.E(data) || !HasExactLine(data, line))
                 return data;
 
             int i = 0;
