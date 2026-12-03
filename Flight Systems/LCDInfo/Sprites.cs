@@ -180,7 +180,7 @@ namespace IngameScript
 
             for (int i = 0; i < surfaces.Count; i++)
             {
-                IMyTextSurface panel = surfaces[i];
+                var panel = surfaces[i];
                 if (panel == null)
                     continue;
 
@@ -213,7 +213,7 @@ namespace IngameScript
 
             for (int i = 0; i < list.Count; i++)
             {
-                IMyTextSurface panel = list[i];
+                var panel = list[i];
                 if (panel == null)
                     continue;
                 if (panel == markedPanel)
@@ -230,14 +230,12 @@ namespace IngameScript
         // Both sprites share a surface only when it is in both LCD lists and wide enough.
         void PaintFlightHud(IMyTextSurface panel)
         {
-            bool onSettings = Contains(flightSettings, panel);
+            var onSettings = Contains(flightSettings, panel);
             if (onSettings && flightSettingsOpen)
                 return;
 
-            bool in1 = Contains(flight1, panel);
-            bool in2 = Contains(flight2, panel);
-            Sprites left = in1 ? flightHud1 : null;
-            Sprites right = in2 ? flightHud2 : null;
+            bool in1 = Contains(flight1, panel), in2 = Contains(flight2, panel);
+            Sprites left = in1 ? flightHud1 : null, right = in2 ? flightHud2 : null;
             int cols = CountColumns(panel, left, right, null, false);
             // A shared panel does not fall back to the idle list when the HUD stacks are empty.
             Sprites settings = onSettings ? null : flightMenu;
@@ -351,8 +349,7 @@ namespace IngameScript
             panel.Script = "";
             spriteBuf.Clear();
 
-            Vector2 surfaceSize = panel.SurfaceSize;
-            Vector2 textureSize = panel.TextureSize;
+            Vector2 surfaceSize = panel.SurfaceSize, textureSize = panel.TextureSize;
             if (surfaceSize.X < 1f || surfaceSize.Y < 1f)
             {
                 Flush(panel);
@@ -360,43 +357,36 @@ namespace IngameScript
             }
 
             // One sprite covers the visible area. The sentence stays at a cockpit-readable size.
-            float centerX = (textureSize.X - surfaceSize.X) * 0.5f + surfaceSize.X * 0.5f;
-            float centerY = (textureSize.Y - surfaceSize.Y) * 0.5f + surfaceSize.Y * 0.5f;
+            var centerX = (textureSize.X - surfaceSize.X) * 0.5f + surfaceSize.X * 0.5f;
+            var centerY = (textureSize.Y - surfaceSize.Y) * 0.5f + surfaceSize.Y * 0.5f;
             spriteBuf.Add(MakeRectSprite(new Vector2(centerX, centerY), surfaceSize, ic.SpriteBackgroundColor));
 
-            float pad = Pad(surfaceSize);
-            float textMaxW = surfaceSize.X - 2f * pad;
+            float pad = Pad(surfaceSize), textMaxW = surfaceSize.X - 2f * pad;
             if (textMaxW < 1f)
                 textMaxW = 1f;
 
-            float scale = 1.3f;
-            float floor = scale * MenuFitFloor;
-            string line = SelectThisScreen;
-            string line2 = null;
+            float scale = 1.3f, floor = scale * MenuFitFloor;
+            string line = SelectThisScreen, line2 = null;
             if (TextWidth(line, scale) > textMaxW)
             {
                 line = SelectLineTop;
                 line2 = SelectLineBottom;
-                float w1 = TextWidth(line, scale);
-                float w2 = TextWidth(line2, scale);
-                float widest = w1 > w2 ? w1 : w2;
+                float w1 = TextWidth(line, scale), w2 = TextWidth(line2, scale), widest = w1 > w2 ? w1 : w2;
                 if (widest > textMaxW && widest > 1f)
                 {
-                    float fit = scale * textMaxW / widest;
+                    var fit = scale * textMaxW / widest;
                     if (fit < floor)
                         fit = floor;
                     scale = fit;
                 }
             }
 
-            float lineH = scale * DebugLineHeight;
-            float blockH = line2 == null ? lineH : lineH * 2f;
-            float top = centerY - blockH * 0.5f;
-            float wLine = TextWidth(line, scale);
+            float lineH = scale * DebugLineHeight, blockH = line2 == null ? lineH : lineH * 2f;
+            float top = centerY - blockH * 0.5f, wLine = TextWidth(line, scale);
             spriteBuf.Add(MakeTextSprite(new Vector2(centerX - wLine * 0.5f, top), ic.SpriteFontColor, line, scale));
             if (line2 != null)
             {
-                float wLine2 = TextWidth(line2, scale);
+                var wLine2 = TextWidth(line2, scale);
                 spriteBuf.Add(MakeTextSprite(new Vector2(centerX - wLine2 * 0.5f, top + lineH), ic.SpriteFontColor, line2, scale));
             }
             Flush(panel);
@@ -430,11 +420,10 @@ namespace IngameScript
             panel.Script = "";
             spriteBuf.Clear();
 
-            Vector2 surfaceSize = panel.SurfaceSize;
-            Vector2 textureSize = panel.TextureSize;
+            Vector2 surfaceSize = panel.SurfaceSize, textureSize = panel.TextureSize;
 
-            string panelName = panel.Name ?? "";
-            bool transparent = ic.TransparentLCD && panelName.ToLower().Contains("transparent");
+            var panelName = panel.Name ?? "";
+            var transparent = ic.TransparentLCD && panelName.ToLower().Contains("transparent");
             if (!transparent)
                 spriteBuf.Add(MakeRectSprite(new Vector2(0, 0), 2 * textureSize, ic.SpriteMenuColor));
 
@@ -446,19 +435,17 @@ namespace IngameScript
                 return;
             }
 
-            float pad = Pad(surfaceSize);
-            float textPad = pad * 1.5f;
-            float originX = (textureSize.X - surfaceSize.X) * 0.5f;
-            float originY = (textureSize.Y - surfaceSize.Y) * 0.5f;
-            float colW = surfaceSize.X / cols;
+            float pad = Pad(surfaceSize), textPad = pad * 1.5f;
+            var originX = (textureSize.X - surfaceSize.X) * 0.5f;
+            float originY = (textureSize.Y - surfaceSize.Y) * 0.5f, colW = surfaceSize.X / cols;
 
-            float baseScale = 1.3f;
+            var baseScale = 1.3f;
             for (int s = 0; s < cols; s++)
             {
                 Sprites stack = shown[s];
                 if (stack == null || stack.LineCount < 1)
                     continue;
-                float hs = HeightScale(surfaceSize.Y, MenuScaleRows(stack), pad);
+                var hs = HeightScale(surfaceSize.Y, MenuScaleRows(stack), pad);
                 if (hs < baseScale)
                     baseScale = hs;
             }
@@ -474,8 +461,7 @@ namespace IngameScript
                     continue;
 
                 int pitchRows = MenuScaleRows(stack);
-                float rowPitch = surfaceSize.Y / pitchRows;
-                float barH = rowPitch - pad;
+                float rowPitch = surfaceSize.Y / pitchRows, barH = rowPitch - pad;
                 if (barH < 4f)
                     barH = rowPitch * 0.85f;
 
@@ -483,7 +469,7 @@ namespace IngameScript
                 // Each menu surface shows as many rows as fit at this pitch. The scale stays put.
                 if (IsMenu(stack))
                 {
-                    float glyphBar = baseScale * DebugLineHeight / 0.7f;
+                    var glyphBar = baseScale * DebugLineHeight / 0.7f;
                     if (barH > glyphBar)
                     {
                         barH = glyphBar;
@@ -498,8 +484,7 @@ namespace IngameScript
                 else if (rows > pitchRows)
                     rows = pitchRows;
 
-                float barX = originX + s * colW + pad;
-                float barW = colW - 2f * pad;
+                float barX = originX + s * colW + pad, barW = colW - 2f * pad;
                 if (barW < 1f)
                     barW = 1f;
 
@@ -507,31 +492,29 @@ namespace IngameScript
                 int boxes = 1;
                 for (int i = 0; i < lineCount; i++)
                 {
-                    string rawB = stack.boxB[i];
-                    string rawC = stack.boxC[i];
+                    string rawB = stack.boxB[i], rawC = stack.boxC[i];
                     int n = rawB == null ? 1 : rawC == null ? 2 : 3;
                     if (n > boxes)
                         boxes = n;
                 }
-                float scaleGap = boxes < 2 ? 0f : pad < 2f ? 2f : pad;
-                float narrow = (barW - scaleGap * (boxes - 1)) / boxes;
+                var scaleGap = boxes < 2 ? 0f : pad < 2f ? 2f : pad;
+                var narrow = (barW - scaleGap * (boxes - 1)) / boxes;
                 if (narrow < 1f)
                     narrow = 1f;
-                float narrowText = narrow - 2f * textPad;
+                var narrowText = narrow - 2f * textPad;
                 if (narrowText < 1f)
                     narrowText = 1f;
-                float scaleLine = narrowText / (BoxChars * DebugCharWidth);
+                var scaleLine = narrowText / (BoxChars * DebugCharWidth);
                 if (scaleLine > baseScale)
                     scaleLine = baseScale;
                 if (scaleLine < DebugMinScale)
                     scaleLine = DebugMinScale;
 
-                bool window = IsMenu(stack) && stack.followLine >= 0 && stack.LineCount > rows && rows >= 3;
+                var window = IsMenu(stack) && stack.followLine >= 0 && stack.LineCount > rows && rows >= 3;
                 int winStart = 1;
                 if (window)
                 {
-                    int middle = rows - 2;
-                    int sel = stack.followLine;
+                    int middle = rows - 2, sel = stack.followLine;
                     if (sel < 1)
                         sel = 1;
                     if (sel > stack.LineCount - 2)
@@ -559,8 +542,7 @@ namespace IngameScript
                             src = winStart + i - 1;
                     }
 
-                    float centerY = originY + i * rowPitch + rowPitch * 0.5f;
-                    float fill = stack.bar[src];
+                    float centerY = originY + i * rowPitch + rowPitch * 0.5f, fill = stack.bar[src];
                     if (fill >= 0f)
                     {
                         spriteBuf.Add(MakeRectSprite(new Vector2(barX, centerY), new Vector2(barW, barH), ic.SpriteBackgroundColor));
@@ -568,32 +550,29 @@ namespace IngameScript
                             spriteBuf.Add(MakeRectSprite(new Vector2(barX, centerY), new Vector2(barW * fill, barH), stack.BackgroundColors[src]));
                         continue;
                     }
-                    string rawB = stack.boxB[src];
-                    string rawC = stack.boxC[src];
+                    string rawB = stack.boxB[src], rawC = stack.boxC[src];
                     int n = rawB == null ? 1 : rawC == null ? 2 : 3;
-                    float gap = n < 2 ? 0f : pad < 2f ? 2f : pad;
-                    float boxW = (barW - gap * (n - 1)) / n;
+                    float gap = n < 2 ? 0f : pad < 2f ? 2f : pad, boxW = (barW - gap * (n - 1)) / n;
                     if (boxW < 1f)
                         boxW = 1f;
                     // LCD 2 pairs: the right value is the long one. Left keeps 40% of the row.
-                    bool lcd2Pair = n == 2 && stack == flightHud2;
-                    float pair = barW - gap;
-                    float leftW = lcd2Pair ? pair * Lcd2Left : boxW;
+                    var lcd2Pair = n == 2 && stack == flightHud2;
+                    float pair = barW - gap, leftW = lcd2Pair ? pair * Lcd2Left : boxW;
                     if (leftW < 1f)
                         leftW = 1f;
-                    float x = barX;
+                    var x = barX;
                     for (int b = 0; b < n; b++)
                     {
-                        string part = b == 0 ? stack.texts[src] ?? "" : b == 1 ? rawB : rawC;
+                        var part = b == 0 ? stack.texts[src] ?? "" : b == 1 ? rawB : rawC;
                         if (part == null)
                             part = "";
-                        float w = boxW;
+                        var w = boxW;
                         if (lcd2Pair)
                             w = b == 0 ? leftW : pair - leftW;
                         if (w < 1f)
                             w = 1f;
                         spriteBuf.Add(MakeRectSprite(new Vector2(x, centerY), new Vector2(w, barH), stack.BackgroundColors[src]));
-                        float cellMax = w - 2f * textPad;
+                        var cellMax = w - 2f * textPad;
                         if (cellMax < 1f)
                             cellMax = 1f;
                         int fitChars = (int)(cellMax / (DebugCharWidth * scaleLine));
@@ -601,14 +580,12 @@ namespace IngameScript
                             fitChars = 1;
                         part = Truncate(part, fitChars);
 
-                        float lineH = scaleLine * DebugLineHeight;
-                        float barTop = centerY - barH * 0.5f;
-                        float extra = barH - lineH;
+                        float lineH = scaleLine * DebugLineHeight, barTop = centerY - barH * 0.5f, extra = barH - lineH;
                         if (extra < 0f)
                             extra = 0f;
 
                         // TEXT LEFT is the top-left. Bias toward the top so short cockpit screens don't sit on the bar bottom.
-                        float textY = barTop + extra * 0.22f;
+                        var textY = barTop + extra * 0.22f;
                         spriteBuf.Add(MakeTextSprite(new Vector2(x + textPad, textY), stack.FontColors[src], part, scaleLine));
                         x += w + gap;
                     }
@@ -644,8 +621,8 @@ namespace IngameScript
             if (panel.Alignment != align)
                 panel.Alignment = align;
 
-            string name = panel.Name;
-            bool transparent = ic.TransparentLCD && name != null && name.IndexOf("transparent", StringComparison.OrdinalIgnoreCase) >= 0;
+            var name = panel.Name;
+            var transparent = ic.TransparentLCD && name != null && name.IndexOf("transparent", StringComparison.OrdinalIgnoreCase) >= 0;
             panel.BackgroundColor = transparent ? Color.Black : ic.LcdBackgroundColor;
             panel.FontColor = ic.LcdFontColor;
         }
@@ -659,7 +636,7 @@ namespace IngameScript
             if (cols > shown.Length)
                 cols = shown.Length;
 
-            bool any = false;
+            var any = false;
             for (int s = 0; s < cols; s++)
             {
                 Sprites stack = shown[s];
@@ -671,10 +648,8 @@ namespace IngameScript
                     if (any)
                         textOut.Append('\n');
                     any = true;
-                    string line = stack.texts[i];
-                    string mid = stack.boxB[i];
-                    string end = stack.boxC[i];
-                    bool mark = IsMenu(stack) && stack.followLine == i;
+                    string line = stack.texts[i], mid = stack.boxB[i], end = stack.boxC[i];
+                    var mark = IsMenu(stack) && stack.followLine == i;
                     if (mark)
                         textOut.Append(TextMark);
                     if (mid == null)
@@ -714,13 +689,13 @@ namespace IngameScript
         {
             PrepareText(panel, TextAlignment.CENTER);
 
-            string font = panel.Font;
+            var font = panel.Font;
             if (string.IsNullOrEmpty(font))
                 font = "DEBUG";
             measure.Clear();
             measure.Append('A');
-            Vector2 size = panel.MeasureStringInPixels(measure, font, panel.FontSize);
-            float lineH = size.Y;
+            var size = panel.MeasureStringInPixels(measure, font, panel.FontSize);
+            var lineH = size.Y;
             if (lineH < 1f)
                 lineH = panel.FontSize * DebugLineHeight;
             if (lineH < 1f)
@@ -754,13 +729,12 @@ namespace IngameScript
 
         int CountColumns(IMyTextSurface panel, Sprites s1, Sprites s2, Sprites menu, bool menuOnThis)
         {
-            Vector2 surfaceSize = panel.SurfaceSize;
+            var surfaceSize = panel.SurfaceSize;
             if (surfaceSize.X < 1f)
                 return 1;
 
-            bool has1 = s1 != null && s1.LineCount > 0;
-            bool has2 = s2 != null && s2.LineCount > 0;
-            bool showMenu = menuOnThis && menu != null && menu.LineCount > 0;
+            bool has1 = s1 != null && s1.LineCount > 0, has2 = s2 != null && s2.LineCount > 0;
+            var showMenu = menuOnThis && menu != null && menu.LineCount > 0;
             int stackCount = 0;
             if (has1)
                 stackCount++;
@@ -771,33 +745,30 @@ namespace IngameScript
             if (stackCount <= 1)
                 return 1;
 
-            float pad = Pad(surfaceSize);
-            float textPad = pad * 1.5f;
-            float chrome = 2f * pad + 2f * textPad;
+            float pad = Pad(surfaceSize), textPad = pad * 1.5f, chrome = 2f * pad + 2f * textPad;
 
-            float measureScale = 1.3f;
+            var measureScale = 1.3f;
             if (has1)
             {
-                float hs = HeightScale(surfaceSize.Y, s1.LineCount, pad);
+                var hs = HeightScale(surfaceSize.Y, s1.LineCount, pad);
                 if (hs < measureScale)
                     measureScale = hs;
             }
             if (has2)
             {
-                float hs = HeightScale(surfaceSize.Y, s2.LineCount, pad);
+                var hs = HeightScale(surfaceSize.Y, s2.LineCount, pad);
                 if (hs < measureScale)
                     measureScale = hs;
             }
             if (showMenu)
             {
-                float hs = HeightScale(surfaceSize.Y, menu.LineCount, pad);
+                var hs = HeightScale(surfaceSize.Y, menu.LineCount, pad);
                 if (hs < measureScale)
                     measureScale = hs;
             }
 
             // Column width stays on the longer budget so the bigger text does not force a second column.
-            float longest = ColumnChars * DebugCharWidth * measureScale;
-            float needW = longest + chrome;
+            float longest = ColumnChars * DebugCharWidth * measureScale, needW = longest + chrome;
             if (needW < 1f)
                 needW = 1f;
 
@@ -903,12 +874,11 @@ namespace IngameScript
             if (rows < 1)
                 rows = 1;
 
-            float rowPitch = surfaceY / rows;
-            float barH = rowPitch - pad;
+            float rowPitch = surfaceY / rows, barH = rowPitch - pad;
             if (barH < 4f)
                 barH = rowPitch * 0.85f;
 
-            float scale = (barH * 0.7f) / DebugLineHeight;
+            var scale = (barH * 0.7f) / DebugLineHeight;
             if (scale > 1.3f)
                 scale = 1.3f;
             if (scale < DebugMinScale)
@@ -918,7 +888,7 @@ namespace IngameScript
 
         static float Pad(Vector2 surfaceSize)
         {
-            float minDim = surfaceSize.X < surfaceSize.Y ? surfaceSize.X : surfaceSize.Y;
+            var minDim = surfaceSize.X < surfaceSize.Y ? surfaceSize.X : surfaceSize.Y;
             return Clamp(minDim * 0.01f, 2f, 6f);
         }
 

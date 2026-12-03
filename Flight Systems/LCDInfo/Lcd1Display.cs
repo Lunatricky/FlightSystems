@@ -60,7 +60,7 @@ namespace IngameScript
 
         static string Mass(double kg)
         {
-            double t = kg / 1000.0;
+            var t = kg / 1000.0;
             if (t < 1000)
                 return string.Format("M: {0:0} t", t);
             if (t < 1000000)

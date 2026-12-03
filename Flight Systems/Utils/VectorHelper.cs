@@ -12,10 +12,9 @@ namespace IngameScript
             if (sc.Controller == null || naturalGravity.LengthSquared() < 1e-12)
                 return Vector3D.Up;
 
-            Vector3D gDown = Vector3D.Normalize(naturalGravity);
-            Vector3D uSky = -gDown;
-            Vector3D forward = sc.Controller.WorldMatrix.Forward;
-            Vector3D fHoriz = forward - uSky * Vector3D.Dot(forward, uSky);
+            Vector3D gDown = Vector3D.Normalize(naturalGravity), uSky = -gDown;
+            var forward = sc.Controller.WorldMatrix.Forward;
+            var fHoriz = forward - uSky * Vector3D.Dot(forward, uSky);
 
             if (fHoriz.LengthSquared() < 1e-12)
                 fHoriz = Vector3D.Cross(sc.Controller.WorldMatrix.Right, uSky);
@@ -24,7 +23,7 @@ namespace IngameScript
                 return gDown;
 
             fHoriz.Normalize();
-            double theta = MathHelper.ToRadians(MathHelper.Clamp(angleDeg, 0, 35));
+            var theta = MathHelper.ToRadians(MathHelper.Clamp(angleDeg, 0, 35));
 
             // Passed into VectorAlignedOverride, which settles on the antipode:
             // θ=0 → +g (same as GravityAlignedOverride) → ship Up = -g
@@ -34,17 +33,16 @@ namespace IngameScript
 
         public static void MatchVerticalSpeed(GridContext gc, PhysicsContext pc, double target, bool lockHover, double gain = 0.5)
         {
-            double hover = (pc.Mass.PhysicalMass * pc.Gravity) / SumThrust(gc);
+            var hover = (pc.Mass.PhysicalMass * pc.Gravity) / SumThrust(gc);
 
-            double current = GetGravityAlignedVerticalVelocity(gc, pc);
-            double error = target - current;
+            double current = GetGravityAlignedVerticalVelocity(gc, pc), error = target - current;
 
             // Lock may sit on a 1% hover. Anywhere else a small error must be allowed to reach 0.
-            double floor = 0.01;
+            var floor = 0.01;
             if (!lockHover && Math.Abs(error) < 1.0)
                 floor = 0;
 
-            double output = MathHelper.Clamp(hover + error * gain, floor, 1);
+            var output = MathHelper.Clamp(hover + error * gain, floor, 1);
 
             foreach (var t in gc.UpwardThrusters)
                 t.ThrustOverridePercentage = (float)output;
@@ -52,7 +50,7 @@ namespace IngameScript
 
         public static double GetGravityAlignedVerticalVelocity(GridContext gc, PhysicsContext pc)
         {
-            Vector3D gNorm = Vector3D.Normalize(pc.NaturalGravity);
+            var gNorm = Vector3D.Normalize(pc.NaturalGravity);
 
             return -gc.Controller.GetShipVelocities()
                 .LinearVelocity.Dot(gNorm);
@@ -70,9 +68,9 @@ namespace IngameScript
 
         public static bool IsWithinAngle(Vector3D planetCenter, Vector3D shipPosition, Vector3D gpsPosition, double angleDegrees)
         {
-            Vector3D shipVector = Vector3D.Normalize(shipPosition - planetCenter);
-            Vector3D gpsVector = Vector3D.Normalize(gpsPosition - planetCenter);
-            double limit = Math.Cos(MathHelper.ToRadians(angleDegrees));
+            var shipVector = Vector3D.Normalize(shipPosition - planetCenter);
+            var gpsVector = Vector3D.Normalize(gpsPosition - planetCenter);
+            var limit = Math.Cos(MathHelper.ToRadians(angleDegrees));
 
             return Vector3D.Dot(shipVector, gpsVector) > limit;
         }

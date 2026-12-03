@@ -32,7 +32,7 @@ namespace IngameScript.Domain
         public void SetActiveMode(MainState modeName)
         {
             // Get current state of the target mode
-            bool currentState = GetModeState(modeName);
+            var currentState = GetModeState(modeName);
 
             // Clear all modes
             CruiseToggle = false;

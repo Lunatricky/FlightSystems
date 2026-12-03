@@ -15,8 +15,7 @@ namespace IngameScript.Domain
         {
             ini.Set(section, key, newVal.ToString());
 
-            string old;
-            string newValString = newVal.ToString();
+            string old, newValString = newVal.ToString();
             values.TryGetValue(key, out old);
             if (old != newValString)
             {

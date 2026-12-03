@@ -416,8 +416,8 @@ namespace IngameScript.Domain
         // ───────────────────────────────────────      
         public bool ParseIni()
         {
-            string rawCustomData = gc.Me.CustomData ?? "";
-            MyIni probe = new MyIni();
+            var rawCustomData = gc.Me.CustomData ?? "";
+            var probe = new MyIni();
             if (!probe.TryParse(rawCustomData))
             {
                 badCustomData = true;
@@ -430,11 +430,11 @@ namespace IngameScript.Domain
             ini.TryParse(rawCustomData);
             gps.LoadText(rawCustomData);
 
-            List<string> sectionsNames = new List<string>();
+            var sectionsNames = new List<string>();
             string[] array = { GridSection, ParamsSection, ToggleSection };
             sectionsNames.AddArray(array);
 
-            foreach (string sectionName in sectionsNames)
+            foreach (var sectionName in sectionsNames)
                 if (!ini.ContainsSection(sectionName))
                 {
                     ini.AddSection(sectionName);
@@ -449,7 +449,7 @@ namespace IngameScript.Domain
             ReadToggles(true);
 
             //NamesTagsSection
-            string tempGridName = ini.Get(GridSection, INI_GRID_NAME).ToString(gc.GridName);
+            var tempGridName = ini.Get(GridSection, INI_GRID_NAME).ToString(gc.GridName);
             gc.GridName = string.IsNullOrWhiteSpace(tempGridName) ? gc.GridName : tempGridName;
 
             dockGroup = ini.Get(DockSection, INI_DOCK_GROUP).ToString(DockGroupTag);
@@ -469,7 +469,7 @@ namespace IngameScript.Domain
 
             //ParamsSection
             // Infinity, Infinite, blank, and 00 are no limit. Any other non-number keeps ToDouble's default.
-            string speedText = ini.Get(ParamsSection, MAX_SPEED).ToString("");
+            var speedText = ini.Get(ParamsSection, MAX_SPEED).ToString("");
             maxSpeed = ini.Get(ParamsSection, MAX_SPEED).ToDouble(MaxSpeed);
             if (speedText == "Infinity" || speedText == "Infinite" || speedText == "" || speedText == "00")
                 maxSpeed = double.PositiveInfinity;
@@ -504,10 +504,10 @@ namespace IngameScript.Domain
         {
             if (badCustomData || gc.Me == null)
                 return !badCustomData;
-            string raw = gc.Me.CustomData ?? "";
+            var raw = gc.Me.CustomData ?? "";
             if (raw == parsedText)
                 return true;
-            MyIni probe = new MyIni();
+            var probe = new MyIni();
             if (!probe.TryParse(raw))
             {
                 badCustomData = true;
@@ -557,7 +557,7 @@ namespace IngameScript.Domain
 
         Color ReadRgb(string key, Color fallback)
         {
-            string raw = ini.Get(SurfaceColorsSection, key).ToString("");
+            var raw = ini.Get(SurfaceColorsSection, key).ToString("");
             Color parsed;
             if (TryParseRgb(raw, out parsed))
                 return parsed;
@@ -570,10 +570,7 @@ namespace IngameScript.Domain
             if (string.IsNullOrEmpty(text))
                 return false;
 
-            int i = 0;
-            int r;
-            int g;
-            int b;
+            int i = 0, r, g, b;
             if (!ReadChannel(text, ref i, out r))
                 return false;
             if (!ReadComma(text, ref i))
@@ -632,8 +629,8 @@ namespace IngameScript.Domain
         {
             if (gc.Me == null || badCustomData)
                 return;
-            string raw = gc.Me.CustomData ?? "";
-            MyIni probe = new MyIni();
+            var raw = gc.Me.CustomData ?? "";
+            var probe = new MyIni();
             if (!probe.TryParse(raw))
             {
                 badCustomData = true;
@@ -647,8 +644,8 @@ namespace IngameScript.Domain
             }
             parsedText = raw;
 
-            string text = newVal.ToString();
-            bool differ = !ini.ContainsKey(section, key) || ini.Get(section, key).ToString("") != text;
+            var text = newVal.ToString();
+            var differ = !ini.ContainsKey(section, key) || ini.Get(section, key).ToString("") != text;
             pendingSection = section;
             pendingKey = key;
             pendingValue = text;
@@ -746,12 +743,10 @@ namespace IngameScript.Domain
 
             Step step = command.Param.Step;
             AutoLandState land = command.Param.AutoLandState;
-            double number = command.Param.Number;
-            Vector3D at = command.Param.TargetCoordinates;
-            bool target = at.X != 0 || at.Y != 0 || at.Z != 0;
-            int x = 0;
-            int y = 0;
-            int z = 0;
+            var number = command.Param.Number;
+            var at = command.Param.TargetCoordinates;
+            var target = at.X != 0 || at.Y != 0 || at.Z != 0;
+            int x = 0, y = 0, z = 0;
             if (target)
             {
                 x = GpsStore.NearestMeter(at.X);
@@ -830,27 +825,22 @@ namespace IngameScript.Domain
                 number = parsedNumber;
             }
 
-            bool hasX = ini.ContainsKey(CommandSection, KeyX);
-            bool hasY = ini.ContainsKey(CommandSection, KeyY);
-            bool hasZ = ini.ContainsKey(CommandSection, KeyZ);
+            bool hasX = ini.ContainsKey(CommandSection, KeyX), hasY = ini.ContainsKey(CommandSection, KeyY);
+            var hasZ = ini.ContainsKey(CommandSection, KeyZ);
             if (state == MainState.Gps && (!hasX || !hasY || !hasZ))
             {
                 return;
             }
 
-            bool target = false;
-            int x = 0;
-            int y = 0;
-            int z = 0;
+            var target = false;
+            int x = 0, y = 0, z = 0;
             if (hasX || hasY || hasZ)
             {
                 if (!hasX || !hasY || !hasZ)
                 {
                     return;
                 }
-                double dx;
-                double dy;
-                double dz;
+                double dx, dy, dz;
                 if (!double.TryParse(ini.Get(CommandSection, KeyX).ToString(""), out dx))
                 {
                     return;
@@ -914,7 +904,7 @@ namespace IngameScript.Domain
                 ini.GetKeys(sectionScratch[s], keyScratch);
                 for (int k = 0; k < keyScratch.Count; k++)
                 {
-                    MyIniKey item = keyScratch[k];
+                    var item = keyScratch[k];
                     snapSection.Add(item.Section);
                     snapKey.Add(item.Name);
                     snapValue.Add(ini.Get(item.Section, item.Name).ToString(""));
@@ -973,7 +963,7 @@ namespace IngameScript.Domain
         {
             for (int i = 0; i < snapKey.Count; i++)
             {
-                string section = snapSection[i];
+                var section = snapSection[i];
                 if (OwnedSection(section))
                     continue;
                 if (section.StartsWith(FLIGHT_SYSTEMS + ": ", StringComparison.OrdinalIgnoreCase))
@@ -987,15 +977,15 @@ namespace IngameScript.Domain
             if (grid == null || grid.Controller == null || grid.Controller.Closed || gc.Me == null)
                 return false;
 
-            Vector3D here = grid.Controller.GetPosition();
-            double x = Math.Round(here.X, 1, MidpointRounding.AwayFromZero);
-            double y = Math.Round(here.Y, 1, MidpointRounding.AwayFromZero);
-            double z = Math.Round(here.Z, 1, MidpointRounding.AwayFromZero);
+            var here = grid.Controller.GetPosition();
+            var x = Math.Round(here.X, 1, MidpointRounding.AwayFromZero);
+            var y = Math.Round(here.Y, 1, MidpointRounding.AwayFromZero);
+            var z = Math.Round(here.Z, 1, MidpointRounding.AwayFromZero);
             if (gps.Near(here) || gps.Near(new Vector3D(x, y, z)))
                 return false;
 
-            string line = string.Format("GPS:{0}:{1:0.0}:{2:0.0}:{3:0.0}:#FF75C9F1:", gps.NextMarkName(), x, y, z);
-            string updated = GpsStore.AddPoint(gc.Me.CustomData ?? "", line);
+            var line = string.Format("GPS:{0}:{1:0.0}:{2:0.0}:{3:0.0}:#FF75C9F1:", gps.NextMarkName(), x, y, z);
+            var updated = GpsStore.AddPoint(gc.Me.CustomData ?? "", line);
             if (updated == null)
                 return false;
             gc.Me.CustomData = updated;
@@ -1008,10 +998,10 @@ namespace IngameScript.Domain
         {
             if (grid == null)
                 return null;
-            List<IMyShipConnector> list = grid.Connectors;
+            var list = grid.Connectors;
             for (int i = 0; i < list.Count; i++)
             {
-                IMyShipConnector connector = list[i];
+                var connector = list[i];
                 if (connector == null || connector.Closed)
                     continue;
                 if (StaticConnectorStamp.HasExactLine(connector.CustomData, HomeConnectorTag))
@@ -1027,7 +1017,7 @@ namespace IngameScript.Domain
             GpsWaypoint wp = gps.Get(index);
             if (wp == null)
                 return false;
-            string updated = GpsStore.RemoveKey(gc.Me.CustomData ?? "", wp.Key);
+            var updated = GpsStore.RemoveKey(gc.Me.CustomData ?? "", wp.Key);
             if (updated == null)
                 return false;
             gc.Me.CustomData = updated;
@@ -1040,11 +1030,10 @@ namespace IngameScript.Domain
         {
             if (gc.Me == null)
                 return;
-            string old = gc.Me.CustomData ?? "";
-            string body = ini.ToString();
+            string old = gc.Me.CustomData ?? "", body = ini.ToString();
             if (body.Length == 0 || body[body.Length - 1] != '\n')
                 body += "\n";
-            string written = $"[{FLIGHT_SYSTEMS}: {gc.Me.EntityId} ]\n\n" + body;
+            var written = $"[{FLIGHT_SYSTEMS}: {gc.Me.EntityId} ]\n\n" + body;
             if (old != written)
                 gc.Me.CustomData = written;
             seenCustomData = written;

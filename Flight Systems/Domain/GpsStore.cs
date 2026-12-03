@@ -35,22 +35,17 @@ namespace IngameScript.Domain
             while (i < text.Length)
             {
                 int contentEnd;
-                string newline;
-                string raw = TakeLine(text, ref i, out contentEnd, out newline);
-                string trimmed = raw.Trim();
+                string newline, raw = TakeLine(text, ref i, out contentEnd, out newline), trimmed = raw.Trim();
                 if (IsSectionHeader(trimmed))
                     break;
 
-                string key;
-                string value;
+                string key, value;
                 int number;
                 if (!TryNumberKey(trimmed, out key, out value, out number))
                     continue;
 
                 string name;
-                double x;
-                double y;
-                double z;
+                double x, y, z;
                 if (!TryParsePoint(value, out name, out x, out y, out z))
                     continue;
 
@@ -71,8 +66,7 @@ namespace IngameScript.Domain
             if (FindLine(text, 0, LibraryHeader) < 0)
                 return AppendLibrary(text, gpsLine);
 
-            int maxKey;
-            int numbered;
+            int maxKey, numbered;
             bool haveCount;
             if (!ScanLibrary(text, 0, out maxKey, out numbered, out haveCount))
                 return null;
@@ -86,8 +80,7 @@ namespace IngameScript.Domain
             if (FindLine(text, 0, LibraryHeader) < 0)
                 return null;
 
-            int maxKey;
-            int numbered;
+            int maxKey, numbered;
             bool haveCount;
             if (!ScanLibrary(text, keyNumber, out maxKey, out numbered, out haveCount))
                 return null;
@@ -124,7 +117,7 @@ namespace IngameScript.Domain
             contentEnd = i;
             while (contentEnd < text.Length && text[contentEnd] != '\n' && text[contentEnd] != '\r')
                 contentEnd++;
-            string raw = text.Substring(i, contentEnd - i);
+            var raw = text.Substring(i, contentEnd - i);
             int n = contentEnd;
             if (n < text.Length && text[n] == '\r')
                 n++;
@@ -140,7 +133,7 @@ namespace IngameScript.Domain
             maxKey = 0;
             numbered = 0;
             haveCount = false;
-            bool found = mustFind <= 0;
+            var found = mustFind <= 0;
             int header = FindLine(text, 0, LibraryHeader);
             if (header < 0)
                 return false;
@@ -149,14 +142,11 @@ namespace IngameScript.Domain
             while (i < text.Length)
             {
                 int contentEnd;
-                string newline;
-                string raw = TakeLine(text, ref i, out contentEnd, out newline);
-                string trimmed = raw.Trim();
+                string newline, raw = TakeLine(text, ref i, out contentEnd, out newline), trimmed = raw.Trim();
                 if (IsSectionHeader(trimmed))
                     break;
 
-                string key;
-                string value;
+                string key, value;
                 if (!SplitKey(trimmed, out key, out value))
                     continue;
                 if (IsCount(key))
@@ -179,17 +169,13 @@ namespace IngameScript.Domain
 
         static string WriteLibrary(string text, bool haveCount, int newCount, int newKey, string gpsLine, int dropKey)
         {
-            StringBuilder sb = new StringBuilder(text.Length + 48);
-            bool inSection = false;
-            bool dropped = dropKey <= 0;
-            bool wrotePoint = gpsLine == null;
+            var sb = new StringBuilder(text.Length + 48);
+            bool inSection = false, dropped = dropKey <= 0, wrotePoint = gpsLine == null;
             int i = 0;
             while (i < text.Length)
             {
                 int contentEnd;
-                string newline;
-                string raw = TakeLine(text, ref i, out contentEnd, out newline);
-                string trimmed = raw.Trim();
+                string newline, raw = TakeLine(text, ref i, out contentEnd, out newline), trimmed = raw.Trim();
                 if (!inSection)
                 {
                     sb.Append(raw);
@@ -219,8 +205,7 @@ namespace IngameScript.Domain
                     return sb.ToString();
                 }
 
-                string key;
-                string value;
+                string key, value;
                 if (SplitKey(trimmed, out key, out value) && IsCount(key))
                 {
                     sb.Append("Count=");
@@ -252,7 +237,7 @@ namespace IngameScript.Domain
 
         static string AppendLibrary(string text, string gpsLine)
         {
-            StringBuilder sb = new StringBuilder(text.Length + gpsLine.Length + 32);
+            var sb = new StringBuilder(text.Length + gpsLine.Length + 32);
             if (text.Length > 0)
             {
                 sb.Append(text);
@@ -286,7 +271,7 @@ namespace IngameScript.Domain
             if (string.IsNullOrEmpty(line))
                 return false;
 
-            string[] parts = line.Split(':');
+            var parts = line.Split(':');
             if (parts.Length < 5 || parts[0] != "GPS")
                 return false;
 

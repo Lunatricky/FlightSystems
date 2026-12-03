@@ -21,10 +21,10 @@ namespace IngameScript
                 return;
 
             spt.Clear();
-            bool grav = pc.Gravity > 0;
+            var grav = pc.Gravity > 0;
             if (grav)
             {
-                Color color = new Color();
+                var color = new Color();
                 if (pc.ClimbRate < 0)
                 {
                     color = pc.GroundLevel < 2 * pc.StopYDist
@@ -39,11 +39,11 @@ namespace IngameScript
                 else
                     spt.Add(string.Format("g: {0:0.0}", pc.Accel.Length() / 9.81));
 
-                bool warn = !color.Equals(new Color());
-                string ground = string.Format("Grnd: {0}", Dist(pc.GroundLevel));
-                string sea = string.Format("Sea: {0}", Dist(pc.SeaLevel));
-                string climb = string.Format("Climb: {0:0}", pc.ClimbRate);
-                string stopY = string.Format("StopY: {0} {1:0} s", Dist(pc.StopYDist), pc.TimeToStopY);
+                var warn = !color.Equals(new Color());
+                var ground = string.Format("Grnd: {0}", Dist(pc.GroundLevel));
+                var sea = string.Format("Sea: {0}", Dist(pc.SeaLevel));
+                var climb = string.Format("Climb: {0:0}", pc.ClimbRate);
+                var stopY = string.Format("StopY: {0} {1:0} s", Dist(pc.StopYDist), pc.TimeToStopY);
                 if (warn)
                 {
                     spt.Add2B(ground, sea, color);
@@ -76,8 +76,7 @@ namespace IngameScript
                 return "-" + Dist(-meters);
             if (meters < 1000)
                 return string.Format("{0:0} m", meters);
-            long tenths = (long)Math.Round(meters / 100.0);
-            long whole = tenths / 10;
+            long tenths = (long)Math.Round(meters / 100.0), whole = tenths / 10;
             if (tenths % 10 == 0)
                 return string.Format("{0:0} km", whole);
             return string.Format("{0:0}.{1} km", whole, tenths % 10);

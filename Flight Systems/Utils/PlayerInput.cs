@@ -22,7 +22,7 @@ namespace IngameScript.Utils
 
         public void OcupiedController(List<IMyShipController> controllers)
         {
-            foreach (IMyShipController block in controllers)
+            foreach (var block in controllers)
             {
                 if (block.IsUnderControl)
                     this.controller = block;
@@ -32,7 +32,7 @@ namespace IngameScript.Utils
         // The empty seats become main so the occupied seat cannot fly. Call this only while that hold is on.
         public void HoldSeat(List<IMyShipController> controllers)
         {
-            foreach (IMyShipController block in controllers)
+            foreach (var block in controllers)
             {
                 if (block.IsUnderControl)
                     this.controller = block;
@@ -52,7 +52,7 @@ namespace IngameScript.Utils
 
         public void ResetControllers(List<IMyShipController> controllers)
         {
-            foreach (IMyShipController controller in controllers)
+            foreach (var controller in controllers)
             {
                 controller.IsMainCockpit = false;
             }

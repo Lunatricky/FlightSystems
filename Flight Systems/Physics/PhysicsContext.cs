@@ -181,7 +181,7 @@ namespace IngameScript.Physics
         H2Totals ComputeH2Totals()
         {
             double cap = 0.0, filled = 0.0, percent, rate;
-            string time = "";
+            var time = "";
             foreach (var tank in gc.H2Tanks)
             {
                 cap += tank.Capacity;
@@ -204,8 +204,7 @@ namespace IngameScript.Physics
 
         BatTotals ComputeBatTotals()
         {
-            double cap = 0, filled = 0, percent;
-            double batIn = 0, batOut = 0;
+            double cap = 0, filled = 0, percent, batIn = 0, batOut = 0;
 
             foreach (var battery in gc.Batteries)
             {
@@ -217,8 +216,8 @@ namespace IngameScript.Physics
 
             percent = 100 * filled / cap;
 
-            double rate = batIn - batOut;
-            string batTime = "--";
+            var rate = batIn - batOut;
+            var batTime = "--";
 
             if (Math.Abs(rate) > 0.01)
             {
@@ -243,7 +242,7 @@ namespace IngameScript.Physics
             stt.AddValue(ForwardVelocity, dt);
 
             if (dt <= 0) return double.PositiveInfinity;
-            double avgSpeed = stt.GetAverageSpeed();
+            var avgSpeed = stt.GetAverageSpeed();
 
             if (avgSpeed <= 1e-6) avgSpeed = 0.0;
 
@@ -263,15 +262,14 @@ namespace IngameScript.Physics
             foreach (var t in thrusters)
                 thrust += t.MaxEffectiveThrust;
 
-            double thrustAccel = thrust / Mass.PhysicalMass;
+            var thrustAccel = thrust / Mass.PhysicalMass;
 
             if (Gravity <= 0 || decelDir.LengthSquared() < 1e-12)
                 return thrustAccel;
 
-            Vector3D dir = Vector3D.Normalize(decelDir);
-            Vector3D gDir = Vector3D.Normalize(NaturalGravity);
+            Vector3D dir = Vector3D.Normalize(decelDir), gDir = Vector3D.Normalize(NaturalGravity);
             // +dot: gravity helps stop along this axis; -dot: gravity fights (up axis)
-            double gravityAlongDecel = Vector3D.Dot(gDir, dir) * Gravity;
+            var gravityAlongDecel = Vector3D.Dot(gDir, dir) * Gravity;
 
             return thrustAccel + gravityAlongDecel;
         }
@@ -296,25 +294,25 @@ namespace IngameScript.Physics
 
         double GetDistanceToPlanetGps(IMyShipController controller, Vector3D gps)
         {
-            Vector3D shipPos = controller.GetPosition();
+            var shipPos = controller.GetPosition();
 
             // Assume planet center is at origin
             Vector3D planetCenter;
             controller.TryGetPlanetPosition(out planetCenter);
 
-            double planetRadius = (planetCenter - shipPos).Length();  // distance from ship to planet center
+            var planetRadius = (planetCenter - shipPos).Length();  // distance from ship to planet center
 
             // Normalize positions to unit sphere
-            Vector3D shipDir = Vector3D.Normalize(shipPos - planetCenter);
-            Vector3D gpsDir = Vector3D.Normalize(gps - planetCenter);
+            var shipDir = Vector3D.Normalize(shipPos - planetCenter);
+            var gpsDir = Vector3D.Normalize(gps - planetCenter);
 
             // Angular distance between ship and GPS on the sphere (in radians)
-            double cosAngle = Vector3D.Dot(shipDir, gpsDir);
+            var cosAngle = Vector3D.Dot(shipDir, gpsDir);
             cosAngle = Math.Max(-1.0, Math.Min(1.0, cosAngle));
-            double angle = Math.Acos(cosAngle);
+            var angle = Math.Acos(cosAngle);
 
             // Arc distance along planet surface
-            double arcDistance = planetRadius * angle;
+            var arcDistance = planetRadius * angle;
 
             return arcDistance;
         }
@@ -324,22 +322,20 @@ namespace IngameScript.Physics
             double maxThrustUp = 0;
             foreach (var t in gc.UpwardThrusters) maxThrustUp += t.MaxEffectiveThrust;
 
-            double thrustAccel = maxThrustUp / Mass.PhysicalMass;
+            var thrustAccel = maxThrustUp / Mass.PhysicalMass;
             return thrustAccel - Gravity;  // positive = can decelerate
         }
 
         public double GetMaxPitchAngle(GridContext gc)
         {
-            double upThrust = 0;
-            double fwdThrust = 0;
+            double upThrust = 0, fwdThrust = 0;
             foreach (var t in gc.UpwardThrusters)
                 if (t.IsFunctional) upThrust += t.MaxEffectiveThrust;
             foreach (var t in gc.ForwardThrusters)
                 if (t.IsFunctional) fwdThrust += t.MaxEffectiveThrust;
 
             double massKg = gc.Controller.CalculateShipMass().PhysicalMass;
-            double g = double.IsNaN(peakGravity) ? Gravity : peakGravity;
-            double weight = massKg * g;
+            double g = double.IsNaN(peakGravity) ? Gravity : peakGravity, weight = massKg * g;
 
             if (upThrust <= 1e-6 || weight <= 0)
                 return 0;
@@ -348,13 +344,11 @@ namespace IngameScript.Physics
             const double UpReserve = 0.90;   // use at most 70% of up T for hover
             const double FwdReserve = 0.80;  // keep half of forward for speed
 
-            double maxFromLift = 0;
-            double liftBudget = upThrust * UpReserve;
+            double maxFromLift = 0, liftBudget = upThrust * UpReserve;
             if (liftBudget > weight)
                 maxFromLift = MathHelper.ToDegrees(Math.Acos(MathHelper.Clamp(weight / liftBudget, 0, 1)));
 
-            double maxFromAft = 0;
-            double aftBudget = fwdThrust * FwdReserve;
+            double maxFromAft = 0, aftBudget = fwdThrust * FwdReserve;
             if (aftBudget > 0)
                 maxFromAft = MathHelper.ToDegrees(Math.Atan(aftBudget / weight));
 

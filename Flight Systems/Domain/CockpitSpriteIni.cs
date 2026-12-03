@@ -44,7 +44,7 @@ namespace IngameScript.Domain
             Lcd2 = ini.Get(Section, LCD2).ToString("");
             LcdMenu = ini.Get(Section, LCDMENU).ToString("");
 
-            bool changed = false;
+            var changed = false;
             changed |= snapshot.ReadAndDetectChange(ini, Section, LCD1, Lcd1 ?? "");
             changed |= snapshot.ReadAndDetectChange(ini, Section, LCD2, Lcd2 ?? "");
             changed |= snapshot.ReadAndDetectChange(ini, Section, LCDMENU, LcdMenu ?? "");

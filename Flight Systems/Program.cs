@@ -107,7 +107,7 @@ namespace IngameScript
 
             if (!string.IsNullOrEmpty(argument))
             {
-                foreach (string param in ic.IniParamList)
+                foreach (var param in ic.IniParamList)
                 {
                     if (argument.Contains(param))
                     {
@@ -147,7 +147,7 @@ namespace IngameScript
                     }
                 }
 
-                string dockArg = argument.Trim().ToLowerInvariant();
+                var dockArg = argument.Trim().ToLowerInvariant();
                 if (dockArg == "dock" || dockArg == "dock confirm" || dockArg == "dock cancel")
                 {
                     if (dockArg == "dock")
@@ -262,7 +262,7 @@ namespace IngameScript
             if (tickCount % 50 == 1)
             {
                 // Station and ship write different connector ini. Do not wait for the 500-tick parse.
-                bool gridStatic = GridIsStatic();
+                var gridStatic = GridIsStatic();
                 if (gridStatic != knownGridStatic)
                 {
                     ic.ParseIni();
@@ -273,10 +273,9 @@ namespace IngameScript
                 anyConnected = gc.IsAnyConnectorConnected();
                 // Two connector passes to enter. One failed read does not dock and does not undock.
                 // A locked gear whose line matches Dock Trigger Tag joins connectorOpen as one hold.
-                bool connectorOpen = ConnectorSafeToDock();
-                bool gearDock = GearDocking();
-                bool held = connectorOpen || gearDock;
-                bool connectorSafe = ic.AllowDockMode && !gridStatic && connectorOpen;
+                bool connectorOpen = ConnectorSafeToDock(), gearDock = GearDocking();
+                var held = connectorOpen || gearDock;
+                var connectorSafe = ic.AllowDockMode && !gridStatic && connectorOpen;
                 if (connectorSafe)
                 {
                     connectorSafeMisses = 0;
@@ -370,7 +369,7 @@ namespace IngameScript
             {
                 case 0:
                     task = Task.PhysicsUpdate;
-                    Vector3D aimAt = command.Param.TargetCoordinates;
+                    var aimAt = command.Param.TargetCoordinates;
                     pc.NewRun(timeSinceLastRun, aimAt, command);
                     break;
                 case 1:
@@ -392,7 +391,7 @@ namespace IngameScript
 
         private bool IsShipControlled()
         {
-            foreach (IMyShipController controller in gc.Controllers)
+            foreach (var controller in gc.Controllers)
             {
                 if (controller.IsUnderControl) return true;
             }
@@ -403,7 +402,7 @@ namespace IngameScript
         {
             tickCount = 0;
 
-            bool hasIniChanged = ic.ParseIni();
+            var hasIniChanged = ic.ParseIni();
 
             if (!string.IsNullOrWhiteSpace(gc.GridName) && !gc.GridName.Contains(" Grid "))
             {
@@ -484,7 +483,7 @@ namespace IngameScript
 
             if (pi.W())
             {
-                foreach (IMyThrust t in gc.ForwardThrusters)
+                foreach (var t in gc.ForwardThrusters)
                 {
                     t.ThrustOverridePercentage = t.ThrustOverridePercentage + 0.01f;
                 }
@@ -492,7 +491,7 @@ namespace IngameScript
 
             if (pi.S())
             {
-                foreach (IMyThrust t in gc.ForwardThrusters)
+                foreach (var t in gc.ForwardThrusters)
                 {
                     t.ThrustOverridePercentage = t.ThrustOverridePercentage - 0.01f;
                 }
@@ -519,7 +518,7 @@ namespace IngameScript
                 SumCounter = 0;
             }
 
-            double lastRunTimeMs = Runtime.LastRunTimeMs;
+            var lastRunTimeMs = Runtime.LastRunTimeMs;
             double currentInstructions = Runtime.CurrentInstructionCount;
 
             RunTimeSum += lastRunTimeMs;
@@ -535,11 +534,10 @@ namespace IngameScript
             if (currentInstructions > MaxInstruction)
                 MaxInstruction = currentInstructions;
 
-            double avgRuntime = RunTimeSum / SumCounter;
-            double avgInstructions = InstructionSum / SumCounter;
+            double avgRuntime = RunTimeSum / SumCounter, avgInstructions = InstructionSum / SumCounter;
 
             ic.SaveCommand(command);
-            string report = $"Local Max\nTask: {maxTask}\nRuntime: {MaxRuntime} Ms\nInstructions: {MaxInstruction} Ms\n\nAverage\nRuntime: {avgRuntime:F4} Ms\nInstructions: {avgInstructions:0}";
+            var report = $"Local Max\nTask: {maxTask}\nRuntime: {MaxRuntime} Ms\nInstructions: {MaxInstruction} Ms\n\nAverage\nRuntime: {avgRuntime:F4} Ms\nInstructions: {avgInstructions:0}";
             if (gearLockNote != null)
                 report = report + "\n" + gearLockNote;
             if (textModeEcho != null)
@@ -653,7 +651,7 @@ namespace IngameScript
 
         static bool DroppedArg(string argument)
         {
-            string cmd = argument.Trim().ToLowerInvariant();
+            var cmd = argument.Trim().ToLowerInvariant();
             return cmd == "glide" || cmd == "sburn" || cmd.StartsWith("glide ") || cmd.StartsWith("sburn ");
         }
 
@@ -833,7 +831,7 @@ namespace IngameScript
         {
             for (int i = 0; i < gc.Cockpits.Count; i++)
             {
-                IMyShipController seat = gc.Cockpits[i];
+                var seat = gc.Cockpits[i];
                 if (seat != null && !seat.Closed && seat.IsUnderControl)
                     return true;
             }
@@ -855,7 +853,7 @@ namespace IngameScript
         {
             for (int i = 0; i < gc.Controllers.Count; i++)
             {
-                IMyShipController seat = gc.Controllers[i];
+                var seat = gc.Controllers[i];
                 if (seat != null && !seat.Closed && seat.IsUnderControl)
                     return true;
             }
@@ -912,7 +910,7 @@ namespace IngameScript
 
         void CruiseControlStateSwitch(GridContext gc, IniContext ic, Command command)
         {
-            double CruiseSpeed = (command.Param.Number > 0 ? command.Param.Number : ic.CruiseSpeed);
+            var CruiseSpeed = (command.Param.Number > 0 ? command.Param.Number : ic.CruiseSpeed);
 
             switch (command.Param.Step)
             {
@@ -930,7 +928,7 @@ namespace IngameScript
 
         void OrbitStateSwitch(GridContext gc, IniContext ic, Command command)
         {
-            double CruiseSpeed = (command.Param.Number > 0 ? command.Param.Number : ic.CruiseSpeed);
+            var CruiseSpeed = (command.Param.Number > 0 ? command.Param.Number : ic.CruiseSpeed);
 
             switch (command.Param.Step)
             {
@@ -967,7 +965,7 @@ namespace IngameScript
 
         void CircumNavigateStateSwitch(GridContext gc, IniContext ic, Command command)
         {
-            double CruiseSpeed = (command.Param.Number > 0 ? command.Param.Number : ic.CruiseSpeed);
+            var CruiseSpeed = (command.Param.Number > 0 ? command.Param.Number : ic.CruiseSpeed);
             switch (command.Param.Step)
             {
                 case Step.Toggle:
@@ -1017,8 +1015,8 @@ namespace IngameScript
 
         void GPSStateSwitch(GridContext gc, IniContext ic, Command command)
         {
-            Vector3D gps = command.Param.TargetCoordinates;
-            double reach = ic.DistanceToGPS + pc.StopZDist;
+            var gps = command.Param.TargetCoordinates;
+            var reach = ic.DistanceToGPS + pc.StopZDist;
 
             switch (command.Param.Step)
             {
@@ -1158,8 +1156,7 @@ namespace IngameScript
 
         double ThreatRange(double cruiseSpeed)
         {
-            double threat = pc.StopZDist * 1.5;
-            double bySpeed = cruiseSpeed * 4;
+            double threat = pc.StopZDist * 1.5, bySpeed = cruiseSpeed * 4;
             if (bySpeed > threat)
                 threat = bySpeed;
             if (threat > RayLookCap || double.IsInfinity(threat) || double.IsNaN(threat))
@@ -1183,7 +1180,7 @@ namespace IngameScript
             if (command.Param.Step == Step.Lift || command.Param.Step == Step.Preclimb)
                 return false;
 
-            IMyCameraBlock cam = grid.RayCamera;
+            var cam = grid.RayCamera;
             if (cam == null || cam.Closed)
                 return false;
 
@@ -1198,9 +1195,8 @@ namespace IngameScript
                 return rayHitClose;
             }
 
-            double threat = ThreatRange(cruiseSpeed);
-            double charged = cam.AvailableScanRange;
-            double cast = charged < threat ? charged : threat;
+            double threat = ThreatRange(cruiseSpeed), charged = cam.AvailableScanRange;
+            var cast = charged < threat ? charged : threat;
             if (cast < RayMinCast || !cam.CanScan(cast))
             {
                 rayHitClose = rayBlocksLevel;
@@ -1209,7 +1205,7 @@ namespace IngameScript
 
             lastRayTick = tick;
             rayDidScan = true;
-            MyDetectedEntityInfo hit = cam.Raycast(cast);
+            var hit = cam.Raycast(cast);
 
             if (hit.IsEmpty() || hit.Type == MyDetectedEntityType.None || !hit.HitPosition.HasValue)
             {
@@ -1222,7 +1218,7 @@ namespace IngameScript
                 return false;
             }
 
-            double distance = Vector3D.Distance(grid.Controller.GetPosition(), hit.HitPosition.Value);
+            var distance = Vector3D.Distance(grid.Controller.GetPosition(), hit.HitPosition.Value);
             rayHitClose = distance < threat;
             rayBlocksLevel = rayHitClose;
             return rayHitClose;
@@ -1232,7 +1228,7 @@ namespace IngameScript
         {
             if (grid == null)
                 return;
-            IMyCameraBlock cam = grid.RayCamera;
+            var cam = grid.RayCamera;
             if (cam == null || cam.Closed)
                 return;
             cam.EnableRaycast = false;
@@ -1250,7 +1246,7 @@ namespace IngameScript
             if (pc.GroundLevel >= ic.SafeAltitude)
                 return false;
 
-            double thetaDeg = pc.GetMaxPitchAngle(gc);
+            var thetaDeg = pc.GetMaxPitchAngle(gc);
             if (thetaDeg < 1.0)
                 return false;
 
@@ -1259,9 +1255,8 @@ namespace IngameScript
 
         double TailClearance(GridContext gc, double thetaDeg)
         {
-            double theta = thetaDeg * (Math.PI / 180.0);
-            double pad = gc.IsLG ? 2.5 : 0.5;
-            double sweep = gc.GridLength * 0.5 * Math.Sin(theta);
+            double theta = thetaDeg * (Math.PI / 180.0), pad = gc.IsLG ? 2.5 : 0.5;
+            var sweep = gc.GridLength * 0.5 * Math.Sin(theta);
             return gc.GridHeight + sweep + pad;
         }
 
@@ -1283,7 +1278,7 @@ namespace IngameScript
 
         private void Climb(GridContext gc, double CruiseSpeed)
         {
-            bool inClimb = command.Param.Step == Step.Climb || command.Param.Step == Step.Orbit;
+            var inClimb = command.Param.Step == Step.Climb || command.Param.Step == Step.Orbit;
             if (!inClimb)
             {
                 climbReleasedThisTick = false;
@@ -1342,7 +1337,7 @@ namespace IngameScript
                 return;
             }
 
-            bool dropping = pc.Gravity > 0 && pc.ClimbRate < -1 && pc.ForwardVelocity > 5;
+            var dropping = pc.Gravity > 0 && pc.ClimbRate < -1 && pc.ForwardVelocity > 5;
             if (dropping)
                 climbDropStreak++;
             else
@@ -1356,7 +1351,7 @@ namespace IngameScript
         {
             for (int i = 0; i < grid.UpwardThrusters.Count; i++)
             {
-                IMyThrust up = grid.UpwardThrusters[i];
+                var up = grid.UpwardThrusters[i];
                 if (up == null || up.Closed)
                     continue;
                 up.Enabled = true;
@@ -1369,7 +1364,7 @@ namespace IngameScript
 
         void ClearClimbBoost(GridContext grid)
         {
-            bool wasBoost = climbBoost;
+            var wasBoost = climbBoost;
             climbBoost = false;
             climbDropStreak = 0;
             climbRiseStreak = 0;
@@ -1494,7 +1489,7 @@ namespace IngameScript
             }
 
             // error: positive => need more forward thrust
-            double error = cruiseSpeed - pc.ForwardVelocity;
+            var error = cruiseSpeed - pc.ForwardVelocity;
 
             // small deadzone: don't integrate or react strongly inside it
             if (Math.Abs(error) < SPEED_TOLERANCE)
@@ -1508,26 +1503,24 @@ namespace IngameScript
             // PID terms
             integral += error * dt;
             integral = Math.Max(-MAX_INTEGRAL, Math.Min(MAX_INTEGRAL, integral));
-            double derivative = (error - lastError) / dt;
-
-            double pid = Kp * error + Ki * integral + Kd * derivative;
+            double derivative = (error - lastError) / dt, pid = Kp * error + Ki * integral + Kd * derivative;
 
             // map pid to desired forward/brake targets (complementary)
-            double desiredForward = Math.Max(0.0, Math.Min(1.0, pid));   // if pid>0 -> forward
-            double desiredBrake = Math.Max(0.0, Math.Min(1.0, -pid));  // if pid<0 -> brake
+            var desiredForward = Math.Max(0.0, Math.Min(1.0, pid));   // if pid>0 -> forward
+            var desiredBrake = Math.Max(0.0, Math.Min(1.0, -pid));  // if pid<0 -> brake
 
             // step limiter per tick to keep smooth visuals (OVERRIDE_STEP controls smoothness)
             // The step is applied independently to forward and brake, but we keep them complementary.
-            double step = OVERRIDE_STEP * tickSplit; // fixed per tick step (tune for desired smoothness)
+            var step = OVERRIDE_STEP * tickSplit; // fixed per tick step (tune for desired smoothness)
 
             // move currentOverride toward desiredForward by at most step
-            double diffF = desiredForward - currentOverride;
+            var diffF = desiredForward - currentOverride;
             if (diffF > step) diffF = step;
             else if (diffF < -step) diffF = -step;
             currentOverride += diffF;
 
             // move currentBrake toward desiredBrake by at most step
-            double diffB = desiredBrake - currentBrake;
+            var diffB = desiredBrake - currentBrake;
             if (diffB > step) diffB = step;
             else if (diffB < -step) diffB = -step;
             currentBrake += diffB;
@@ -1535,7 +1528,7 @@ namespace IngameScript
             // Prevent both fighting: if both non-zero, reduce them proportionally so they don't sum >1
             if (currentOverride > 0 && currentBrake > 0)
             {
-                double sum = currentOverride + currentBrake;
+                var sum = currentOverride + currentBrake;
                 if (sum > 1.0)
                 {
                     currentOverride /= sum;
@@ -1546,7 +1539,7 @@ namespace IngameScript
             if (ic.MaxSpeed != double.PositiveInfinity && cruiseSpeed < ic.MaxSpeed)
             {
                 // Apply thrusters: enable brake thrusters only when brake significant
-                bool useBrakes = currentBrake > 1e-4;
+                var useBrakes = currentBrake > 1e-4;
 
                 foreach (var bt in gc.BreakingThrusters)
                 {
@@ -1557,7 +1550,7 @@ namespace IngameScript
             else gc.KillThrusters(gc.BreakingThrusters);
 
             // Apply forward thrusters
-            bool useForward = currentOverride > 1e-4;
+            var useForward = currentOverride > 1e-4;
             foreach (var ft in gc.ForwardThrusters)
             {
                 ft.Enabled = useForward;
@@ -1700,7 +1693,7 @@ namespace IngameScript
 
         bool GravityAlignedOverride(GridContext gc, bool checkSpeed)
         {
-            Vector3D shipUp = gc.Controller.WorldMatrix.Up;
+            var shipUp = gc.Controller.WorldMatrix.Up;
 
             return VectorAlignedOverride(gc, shipUp, checkSpeed, Vector3D.Normalize(pc.NaturalGravity));
         }
@@ -1724,7 +1717,7 @@ namespace IngameScript
 
         bool AimAtGps(GridContext gc, Vector3D gps)
         {
-            Vector3D toGps = gps - gc.Controller.GetPosition();
+            var toGps = gps - gc.Controller.GetPosition();
             if (toGps.LengthSquared() < 1e-6)
                 return true;
             return VectorAlignedOverride(gc, gc.Controller.WorldMatrix.Forward, false, Vector3D.Normalize(toGps), true);
@@ -1753,16 +1746,15 @@ namespace IngameScript
         {
             if (previousRate == 0) previousRate = PREV_RATE;
 
-            Vector3D axis = shipUp.Cross(desiredUpVector);
-            double angle = axis.Length(); double maxRate; double RESPONSE;
-            double angleThreshold;
+            var axis = shipUp.Cross(desiredUpVector);
+            double angle = axis.Length(), maxRate, RESPONSE, angleThreshold;
 
             if (precise)
             {
-                double cosA = shipUp.Dot(desiredUpVector);
+                var cosA = shipUp.Dot(desiredUpVector);
                 if (cosA > 1) cosA = 1;
                 else if (cosA < -1) cosA = -1;
-                double sinA = angle;
+                var sinA = angle;
                 angle = Math.Atan2(sinA, cosA);
                 if (sinA > 1e-8)
                     axis /= sinA;
@@ -1771,7 +1763,7 @@ namespace IngameScript
                     axis = shipUp.Cross(gc.Controller.WorldMatrix.Right);
                     if (axis.LengthSquared() < 1e-8)
                         axis = shipUp.Cross(gc.Controller.WorldMatrix.Up);
-                    double side = axis.Length();
+                    var side = axis.Length();
                     if (side > 1e-8)
                         axis /= side;
                 }
@@ -1802,24 +1794,24 @@ namespace IngameScript
             if (!precise)
                 axis /= angle;
 
-            Vector3D angVel = gc.Controller.GetShipVelocities().AngularVelocity;
+            var angVel = gc.Controller.GetShipVelocities().AngularVelocity;
 
             //-----------------------------------
             // ⭐ ANGULAR RATE LIMIT
             //-----------------------------------
 
-            Vector3D desiredRate = axis * Math.Min(angle * RESPONSE, maxRate);
+            var desiredRate = axis * Math.Min(angle * RESPONSE, maxRate);
 
             //-----------------------------------
             // PD ShipContext.Controller on angular velocity
             //-----------------------------------
 
-            Vector3D correction = desiredRate - angVel;
+            var correction = desiredRate - angVel;
             //-----------------------------------
             foreach (var g in gc.Gyros)
             {
-                MatrixD inv = MatrixD.Transpose(g.WorldMatrix);
-                Vector3D local = Vector3D.TransformNormal(correction, inv);
+                var inv = MatrixD.Transpose(g.WorldMatrix);
+                var local = Vector3D.TransformNormal(correction, inv);
 
                 g.GyroOverride = true;
 
@@ -1833,24 +1825,20 @@ namespace IngameScript
 
         bool AimHorizonToGps(GridContext gc, Vector3D targetGps)
         {
-            Vector3D gDown = Vector3D.Normalize(pc.NaturalGravity);
-            Vector3D shipUp = gc.Controller.WorldMatrix.Up;
-            Vector3D shipFwd = gc.Controller.WorldMatrix.Forward;
+            Vector3D gDown = Vector3D.Normalize(pc.NaturalGravity), shipUp = gc.Controller.WorldMatrix.Up;
+            Vector3D shipFwd = gc.Controller.WorldMatrix.Forward, levelAxis = shipUp.Cross(gDown);
+            var levelErr = levelAxis.Length();
 
-            Vector3D levelAxis = shipUp.Cross(gDown);
-            double levelErr = levelAxis.Length();
+            var toTarget = targetGps - gc.Controller.GetPosition();
+            var targetHoriz = toTarget - gDown * toTarget.Dot(gDown);
+            var fwdHoriz = shipFwd - gDown * shipFwd.Dot(gDown);
 
-            Vector3D toTarget = targetGps - gc.Controller.GetPosition();
-            Vector3D targetHoriz = toTarget - gDown * toTarget.Dot(gDown);
-            Vector3D fwdHoriz = shipFwd - gDown * shipFwd.Dot(gDown);
-
-            double yawErr = 0;
-            double yawSign = 0;
+            double yawErr = 0, yawSign = 0;
             if (targetHoriz.LengthSquared() > 1e-6 && fwdHoriz.LengthSquared() > 1e-6)
             {
                 targetHoriz.Normalize();
                 fwdHoriz.Normalize();
-                double cosA = MathHelper.Clamp(fwdHoriz.Dot(targetHoriz), -1.0, 1.0);
+                var cosA = MathHelper.Clamp(fwdHoriz.Dot(targetHoriz), -1.0, 1.0);
                 yawErr = Math.Acos(cosA);
                 yawSign = -Math.Sign(fwdHoriz.Cross(targetHoriz).Dot(gDown));
             }
@@ -1863,8 +1851,7 @@ namespace IngameScript
                 return true;
             }
 
-            Vector3D angVel = gc.Controller.GetShipVelocities().AngularVelocity;
-            Vector3D desiredRate = Vector3D.Zero;
+            Vector3D angVel = gc.Controller.GetShipVelocities().AngularVelocity, desiredRate = Vector3D.Zero;
 
             if (levelErr > LEVEL_EPS)
             {
@@ -1875,15 +1862,15 @@ namespace IngameScript
             if (yawErr > YAW_EPS)
             {
                 // cap ~20°/s, and bleed off existing yaw rate so it doesn't flip
-                double yawRate = Math.Min(yawErr * 0.5, 0.35);
+                var yawRate = Math.Min(yawErr * 0.5, 0.35);
                 desiredRate += gDown * (yawSign * yawRate);
             }
 
-            Vector3D correction = desiredRate - 1.8 * angVel; // heavier damp than before
+            var correction = desiredRate - 1.8 * angVel; // heavier damp than before
 
             foreach (var g in gc.Gyros)
             {
-                Vector3D local = Vector3D.TransformNormal(correction, MatrixD.Transpose(g.WorldMatrix));
+                var local = Vector3D.TransformNormal(correction, MatrixD.Transpose(g.WorldMatrix));
                 g.GyroOverride = true;
                 g.Pitch = (float)MathHelper.Clamp(local.X / 2, -2, 2);
                 g.Yaw = (float)MathHelper.Clamp(local.Y / 2, -2, 2);
@@ -1909,10 +1896,10 @@ namespace IngameScript
 
         double LandFall(double decel, double altitude)
         {
-            double safe = SafeFall(decel, altitude);
+            var safe = SafeFall(decel, altitude);
             if (safe <= 0)
                 return 0;
-            double speed = 0.60 * safe;
+            var speed = 0.60 * safe;
             if (speed < 2)
                 speed = 2;
             if (speed > ic.CruiseSpeed)
@@ -1931,7 +1918,7 @@ namespace IngameScript
         {
             for (int i = 0; i < gc.Gears.Count; i++)
             {
-                IMyLandingGear gear = gc.Gears[i];
+                var gear = gc.Gears[i];
                 if (gear != null && !gear.Closed && gear.LockMode == LandingGearMode.ReadyToLock)
                     return true;
             }
@@ -1955,10 +1942,10 @@ namespace IngameScript
             projected = decel;
             if (haveFall && altitude < fallAlt && decel > fallDecel)
             {
-                double drop = fallAlt - altitude;
+                var drop = fallAlt - altitude;
                 if (drop > 1)
                 {
-                    double rise = (decel - fallDecel) / drop * altitude;
+                    var rise = (decel - fallDecel) / drop * altitude;
                     if (rise > 0)
                         projected = decel + rise;
                 }
@@ -1972,7 +1959,7 @@ namespace IngameScript
         {
             double projected;
             ProjectFall(pc.MaxYDecel, SurfaceLeft(gc, pc.GroundLevel), out projected);
-            double gate = projected;
+            var gate = projected;
             if (gc.ShipType != ShipType.Atmo)
                 if (gate - 0.25 < 0)
                 {
@@ -1983,9 +1970,7 @@ namespace IngameScript
             gc.Controller.DampenersOverride = false;
             GravityAlignedOverride(gc);
 
-            double agl = DescentAgl(gc);
-            double above = SurfaceLeft(gc, agl);
-            double target = LandFall(pc.MaxYDecel, above);
+            double agl = DescentAgl(gc), above = SurfaceLeft(gc, agl), target = LandFall(pc.MaxYDecel, above);
             if (above <= SlowToTwo(gc))
                 target = -2;
             VectorHelper.MatchVerticalSpeed(gc, pc, target, false, 0.5);
@@ -1996,7 +1981,7 @@ namespace IngameScript
         // Remote altitude minus the block that touches first. Not written down.
         double SurfaceLeft(GridContext grid, double agl)
         {
-            double above = agl - TouchDrop(grid);
+            var above = agl - TouchDrop(grid);
             if (above < 0)
                 return 0;
             return above;
@@ -2006,12 +1991,11 @@ namespace IngameScript
         {
             if (pc == null || pc.Gravity <= 0 || grid == null || grid.Controller == null)
                 return 0;
-            Vector3D down = Vector3D.Normalize(pc.NaturalGravity);
-            Vector3D remote = grid.Controller.GetPosition();
-            IMyShipConnector home = IniContext.HomeConnector(grid);
+            Vector3D down = Vector3D.Normalize(pc.NaturalGravity), remote = grid.Controller.GetPosition();
+            var home = IniContext.HomeConnector(grid);
             if (home != null && !home.Closed)
             {
-                double drop = (remote - home.GetPosition()).Dot(down);
+                var drop = (remote - home.GetPosition()).Dot(down);
                 if (drop < 0)
                     return 0;
                 return drop;
@@ -2020,10 +2004,10 @@ namespace IngameScript
             double lowest = 0;
             for (int i = 0; i < grid.Gears.Count; i++)
             {
-                IMyLandingGear gear = grid.Gears[i];
+                var gear = grid.Gears[i];
                 if (gear == null || gear.Closed)
                     continue;
-                double drop = (remote - gear.GetPosition()).Dot(down);
+                var drop = (remote - gear.GetPosition()).Dot(down);
                 if (drop > lowest)
                     lowest = drop;
             }
@@ -2032,14 +2016,13 @@ namespace IngameScript
 
         double SlowToTwo(GridContext grid)
         {
-            double early = 1 * grid.GridHeight;
-            double speed = -pc.ClimbRate;
+            double early = 1 * grid.GridHeight, speed = -pc.ClimbRate;
             if (speed <= 2)
                 return early;
-            double net = pc.NetDecel;
+            var net = pc.NetDecel;
             if (double.IsNaN(net) || net <= 1e-6)
                 return double.PositiveInfinity;
-            double need = (speed * speed - 4.0) / (2.0 * net);
+            var need = (speed * speed - 4.0) / (2.0 * net);
             if (need > early)
                 return need;
             return early;
@@ -2048,11 +2031,11 @@ namespace IngameScript
         // Land and the GPS handoff into Land. No camera leaves planet altitude.
         double DescentAgl(GridContext grid)
         {
-            double planet = pc.GroundLevel;
+            var planet = pc.GroundLevel;
             if (pc == null || pc.Gravity <= 0 || grid == null || grid.Controller == null)
                 return planet;
 
-            IMyCameraBlock cam = grid.FindDownCamera(ic.RayCameraTag, pc.NaturalGravity);
+            var cam = grid.FindDownCamera(ic.RayCameraTag, pc.NaturalGravity);
             if (cam == null)
             {
                 DisarmDown();
@@ -2066,8 +2049,7 @@ namespace IngameScript
 
             if (tick - lastDownTick >= 10)
             {
-                double reach = cam.AvailableScanRange;
-                double cast = reach < planet ? reach : planet;
+                double reach = cam.AvailableScanRange, cast = reach < planet ? reach : planet;
                 if (cast >= 1 && cam.CanScan(cast))
                 {
                     lastDownTick = tick;
@@ -2078,7 +2060,7 @@ namespace IngameScript
             if (!downHave)
                 return planet;
 
-            double agl = (downPoint - grid.Controller.GetPosition()).Dot(Vector3D.Normalize(pc.NaturalGravity));
+            var agl = (downPoint - grid.Controller.GetPosition()).Dot(Vector3D.Normalize(pc.NaturalGravity));
             if (agl <= 0 || agl >= planet)
             {
                 downHave = false;
@@ -2098,8 +2080,8 @@ namespace IngameScript
             if (grid.IsOwnGrid(hit.EntityId))
                 return;
 
-            Vector3D point = hit.HitPosition.Value;
-            double agl = (point - grid.Controller.GetPosition()).Dot(Vector3D.Normalize(pc.NaturalGravity));
+            var point = hit.HitPosition.Value;
+            var agl = (point - grid.Controller.GetPosition()).Dot(Vector3D.Normalize(pc.NaturalGravity));
             if (agl <= 0 || agl >= planet)
                 return;
             downHave = true;
@@ -2126,14 +2108,13 @@ namespace IngameScript
             if (gc == null || gc.GridTS == null || ic == null)
                 return;
 
-            string current = ic.DockTriggerTag ?? "";
-            string pad = ic.LandingPadTag ?? "";
+            string current = ic.DockTriggerTag ?? "", pad = ic.LandingPadTag ?? "";
 
             // Group membership is not written onto the gear. A menu tag stays when the gear leaves the group.
             gc.GetSameConstructBlocks(constructGears, "");
             for (int i = 0; i < constructGears.Count; i++)
             {
-                IMyLandingGear gear = constructGears[i];
+                var gear = constructGears[i];
                 if (gear == null || gear.Closed)
                     continue;
             }
@@ -2145,8 +2126,7 @@ namespace IngameScript
             if (gc == null || gc.GridTS == null || ic == null)
                 return;
 
-            string current = ic.DockTriggerTag ?? "";
-            string pad = ic.LandingPadTag ?? "";;
+            string current = ic.DockTriggerTag ?? "", pad = ic.LandingPadTag ?? "";;
 
             FillConnectorGroup(dockTriggerConnectors, ic.DockTriggerGroup);
             FillConnectorGroup(landingPadConnectors, ic.LandingPadGroup);
@@ -2154,7 +2134,7 @@ namespace IngameScript
 
             for (int i = 0; i < constructConnectors.Count; i++)
             {
-                IMyShipConnector connector = constructConnectors[i];
+                var connector = constructConnectors[i];
                 if (connector == null || connector.Closed)
                     continue;
                 StaticConnectorStamp.StripLegacyLines(connector);
@@ -2198,7 +2178,7 @@ namespace IngameScript
             dest.Clear();
             if (string.IsNullOrEmpty(groupName) || gc.GridTS == null)
                 return;
-            IMyBlockGroup group = gc.GridTS.GetBlockGroupWithName(groupName);
+            var group = gc.GridTS.GetBlockGroupWithName(groupName);
             if (group == null)
                 return;
             group.GetBlocksOfType(dest);
@@ -2222,8 +2202,8 @@ namespace IngameScript
                 return false;
             for (int i = 0; i < current.Count; i++)
             {
-                long id = current[i];
-                bool found = false;
+                var id = current[i];
+                var found = false;
                 for (int j = 0; j < last.Count; j++)
                 {
                     if (last[j] == id)
@@ -2243,7 +2223,7 @@ namespace IngameScript
             dest.Clear();
             if (string.IsNullOrEmpty(groupName))
                 return;
-            IMyBlockGroup group = gc.GridTS.GetBlockGroupWithName(groupName);
+            var group = gc.GridTS.GetBlockGroupWithName(groupName);
             if (group == null)
                 return;
             group.GetBlocksOfType(dest);
@@ -2253,7 +2233,7 @@ namespace IngameScript
         {
             for (int i = 0; i < list.Count; i++)
             {
-                IMyShipConnector member = list[i];
+                var member = list[i];
                 if (member != null && !member.Closed && member.EntityId == entityId)
                     return true;
             }
@@ -2266,11 +2246,11 @@ namespace IngameScript
             if (gc.Me == null || gc.Me.CubeGrid == null || gc.Me.CubeGrid.Closed)
                 return;
 
-            bool on = gc.Me.CubeGrid.IsStatic;
+            var on = gc.Me.CubeGrid.IsStatic;
             gc.GetOwnGridBlocks(ownGridConnectors, "");
             for (int i = 0; i < ownGridConnectors.Count; i++)
             {
-                IMyShipConnector connector = ownGridConnectors[i];
+                var connector = ownGridConnectors[i];
                 if (connector == null || connector.Closed)
                     continue;
                 StaticConnectorStamp.WriteStatic(connector, on);
@@ -2284,12 +2264,12 @@ namespace IngameScript
 
         bool GearIgnored(IMyLandingGear gear)
         {
-            string tag = ic.IgnoreTag;
+            var tag = ic.IgnoreTag;
             if (string.IsNullOrEmpty(tag))
                 return false;
             if (gear.CustomName != null && gear.CustomName.Contains(tag))
                 return true;
-            string data = gear.CustomData;
+            var data = gear.CustomData;
             return data != null && data.Contains(tag);
         }
 
@@ -2300,11 +2280,11 @@ namespace IngameScript
             if (ic == null || !ic.AllowDockMode || gc == null || GridIsStatic())
                 return false;
 
-            string line = ic.DockTriggerTag ?? "";
+            var line = ic.DockTriggerTag ?? "";
             FillGearGroup(dockTriggerGroup, ic.DockTriggerGroup);
             for (int i = 0; i < gc.Gears.Count; i++)
             {
-                IMyLandingGear gear = gc.Gears[i];
+                var gear = gc.Gears[i];
                 if (gear == null || gear.Closed || !gear.IsLocked || GearIgnored(gear))
                     continue;
                 if (GearInTriggerGroup(gear.EntityId))
@@ -2319,7 +2299,7 @@ namespace IngameScript
         {
             for (int g = 0; g < dockTriggerGroup.Count; g++)
             {
-                IMyLandingGear member = dockTriggerGroup[g];
+                var member = dockTriggerGroup[g];
                 if (member != null && !member.Closed && member.EntityId == entityId)
                     return true;
             }
@@ -2333,13 +2313,12 @@ namespace IngameScript
             if (gc == null || ic == null)
                 return false;
 
-            string trigger = ic.DockTriggerTag ?? "";
-            string pad = ic.LandingPadTag ?? "";
+            string trigger = ic.DockTriggerTag ?? "", pad = ic.LandingPadTag ?? "";
             FillConnectorGroup(dockTriggerConnectors, ic.DockTriggerGroup);
             FillConnectorGroup(landingPadConnectors, ic.LandingPadGroup);
             for (int i = 0; i < gc.Connectors.Count; i++)
             {
-                IMyShipConnector connector = gc.Connectors[i];
+                var connector = gc.Connectors[i];
                 if (connector == null || connector.Closed)
                     continue;
                 if (connector.Status != MyShipConnectorStatus.Connected)
@@ -2347,7 +2326,7 @@ namespace IngameScript
                 if (ConnectorIsTrigger(connector, trigger, pad))
                     return true;
 
-                IMyShipConnector other = connector.OtherConnector;
+                var other = connector.OtherConnector;
                 if (other == null || other.Closed)
                     continue;
                 if (ConnectorIsPad(other, pad))
@@ -2358,8 +2337,8 @@ namespace IngameScript
 
         bool ConnectorIsTrigger(IMyShipConnector connector, string trigger, string pad)
         {
-            bool inPad = ConnectorInList(landingPadConnectors, connector.EntityId);
-            bool inTrigger = ConnectorInList(dockTriggerConnectors, connector.EntityId);
+            var inPad = ConnectorInList(landingPadConnectors, connector.EntityId);
+            var inTrigger = ConnectorInList(dockTriggerConnectors, connector.EntityId);
             if (inPad)
                 return false;
             if (inTrigger)
@@ -2373,7 +2352,7 @@ namespace IngameScript
         {
             if (ConnectorInList(landingPadConnectors, connector.EntityId))
                 return true;
-            string data = connector.CustomData;
+            var data = connector.CustomData;
             if (pad.Length > 0 && StaticConnectorStamp.HasExactLine(data, pad))
                 return true;
             return StaticConnectorStamp.ReadsStatic(data);
@@ -2381,7 +2360,7 @@ namespace IngameScript
 
         void HandleLockGear(GridContext gc)
         {
-            double agl = DescentAgl(gc);
+            var agl = DescentAgl(gc);
             if (lockEntryAgl < 0)
             {
                 lockEntryAgl = agl;
@@ -2424,13 +2403,12 @@ namespace IngameScript
         {
             if (gc == null || ic == null)
                 return;
-            string trigger = ic.DockTriggerTag ?? "";
-            string pad = ic.LandingPadTag ?? "";
+            string trigger = ic.DockTriggerTag ?? "", pad = ic.LandingPadTag ?? "";
             FillConnectorGroup(dockTriggerConnectors, ic.DockTriggerGroup);
             FillConnectorGroup(landingPadConnectors, ic.LandingPadGroup);
             for (int i = 0; i < gc.Connectors.Count; i++)
             {
-                IMyShipConnector connector = gc.Connectors[i];
+                var connector = gc.Connectors[i];
                 if (connector == null || connector.Closed)
                     continue;
                 if (!ConnectorIsTrigger(connector, trigger, pad))
@@ -2444,7 +2422,7 @@ namespace IngameScript
         {
             for (int i = 0; i < gc.Gears.Count; i++)
             {
-                IMyLandingGear g = gc.Gears[i];
+                var g = gc.Gears[i];
                 if (g == null || g.Closed)
                     continue;
                 if (g.IsLocked || g.LockMode == LandingGearMode.ReadyToLock)
@@ -2472,10 +2450,10 @@ namespace IngameScript
                 gc.Controller.DampenersOverride = false;
             VectorHelper.MatchVerticalSpeed(gc, pc, -2, true);
 
-            bool grabbed = false;
+            var grabbed = false;
             for (int i = 0; i < gc.Gears.Count; i++)
             {
-                IMyLandingGear g = gc.Gears[i];
+                var g = gc.Gears[i];
                 if (g == null || g.Closed)
                     continue;
 
