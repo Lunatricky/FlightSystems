@@ -21,9 +21,7 @@ namespace IngameScript
             CollectConnectedGrids(mainGrid, connectedGrids, allBlocks);
 
             if (connectedGrids == null || connectedGrids.Count == 0)
-            {
                 return;
-            }
 
             // Remove the main grid itself
             connectedGrids.Remove(mainGrid);

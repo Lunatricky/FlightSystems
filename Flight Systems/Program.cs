@@ -248,9 +248,7 @@ namespace IngameScript
             }
 
             if (!menuToggle && ic.AnalogThrotle && command.State == MainState.Idle)
-            {
                 AnalogThrust();
-            }
 
             tickCount++;
             groupSyncTicks++;
@@ -405,13 +403,9 @@ namespace IngameScript
             var hasIniChanged = ic.ParseIni();
 
             if (!Hlp.W(gc.GridName) && !gc.GridName.Contains(" Grid "))
-            {
                 gc.Me.CubeGrid.CustomName = gc.GridName;
-            }
             else
-            {
                 gc.Me.CubeGrid.CustomName = gc.ShipType.ToString();
-            }
 
             if (hasIniChanged || gc.Controller == null || gc.Controller.Closed)
             {
@@ -484,17 +478,13 @@ namespace IngameScript
             if (pi.W())
             {
                 foreach (var t in gc.ForwardThrusters)
-                {
                     t.ThrustOverridePercentage = t.ThrustOverridePercentage + 0.01f;
-                }
             }
 
             if (pi.S())
             {
                 foreach (var t in gc.ForwardThrusters)
-                {
                     t.ThrustOverridePercentage = t.ThrustOverridePercentage - 0.01f;
-                }
             }
 
             // No W/S this tick leaves the last override. Abort is what clears it.
@@ -573,9 +563,7 @@ namespace IngameScript
             var allowedStates = new[] { MainState.CNav, MainState.Cruise, MainState.Orbit, MainState.Land, MainState.Gps };
 
             if (!ic.AllowFlightSystems && allowedStates.Contains(command.State))
-            {
                 return;
-            }
 
             ic.SaveCommand(command);
             if (Hlp.D(gc.Controller))
@@ -592,13 +580,9 @@ namespace IngameScript
             if (ic.AllowLowFuelLand && pc.Gravity > 0)
             {
                 if (pc.H2Cache.Percent < ic.MinimumAcceptedFuel && gc.Controller.GetNaturalGravity().Length() / 9.81 > 0.75)
-                {
                     command.State = MainState.Land;
-                }
                 else if (pc.H2Cache.Percent < ic.MinimumAcceptedFuel && gc.Controller.GetNaturalGravity().Length() / 9.81 < 0.75)
-                {
                     command.State = MainState.Orbit;
-                }
             }
 
             // Stop cruise control when leaves gravity well
@@ -660,13 +644,9 @@ namespace IngameScript
             gc.SetBlocks(!isDocked, out isDockMode);
             gc.StockpileTanks(isDocked);
             if (anyConnected)
-            {
                 gc.ChargeBatteries();
-            }
             else
-            {
                 gc.AutoBatteries();
-            }
         }
 
         void OnDock()
@@ -1141,9 +1121,7 @@ namespace IngameScript
             }
         }
 
-        const double ClearanceLiftRate = 8,
-            RayLookCap = 2000,
-            RayMinCast = 20;
+        const double             RayLookCap = 2000;
         int lastRayTick = -10,
             rayCacheTick = -1;
         bool rayDidScan,
@@ -1197,7 +1175,7 @@ namespace IngameScript
 
             double threat = ThreatRange(cruiseSpeed), charged = cam.AvailableScanRange;
             var cast = charged < threat ? charged : threat;
-            if (cast < RayMinCast || !cam.CanScan(cast))
+            if (cast < 20 || !cam.CanScan(cast))
             {
                 rayHitClose = rayBlocksLevel;
                 return rayHitClose;
@@ -1265,7 +1243,7 @@ namespace IngameScript
             // Stay level until the tail can swing through the pitch Climb is about to use.
             GravityAlignedOverride(gc);
             gc.ResetThrusters(gc.ForwardThrusters);
-            VectorHelper.MatchVerticalSpeed(gc, pc, ClearanceLiftRate, false);
+            VectorHelper.MatchVerticalSpeed(gc, pc, 8, false);
             if (!NeedsTailClearance(gc))
                 command.Param.Step = Step.Climb;
         }
@@ -1465,13 +1443,6 @@ namespace IngameScript
         double currentBrake = 0.0;      // 0..1 braking command
         double integral = 0.0,
             lastError = 0.0;
-
-        // tuning
-        const double Kp = 0.4,
-            Ki = 0.03,
-            Kd = 0.5;
-
-        const double SPEED_TOLERANCE = 0.25;   // deadzone while cruising
         double OVERRIDE_STEP = 0.01;                  // max absolute change per tick (smoothness)
         const double MAX_INTEGRAL = 1.0;       // anti-windup clamp
 
@@ -1492,7 +1463,7 @@ namespace IngameScript
             var error = cruiseSpeed - pc.ForwardVelocity;
 
             // small deadzone: don't integrate or react strongly inside it
-            if (Math.Abs(error) < SPEED_TOLERANCE)
+            if (Math.Abs(error) < 0.25)
             {
                 // gently decay integral to avoid wind-up and reduce chatter
                 integral *= 0.9;
@@ -1503,7 +1474,7 @@ namespace IngameScript
             // PID terms
             integral += error * dt;
             integral = Math.Max(-MAX_INTEGRAL, Math.Min(MAX_INTEGRAL, integral));
-            double derivative = (error - lastError) / dt, pid = Kp * error + Ki * integral + Kd * derivative;
+            double derivative = (error - lastError) / dt, pid = 0.4 * error + 0.03 * integral + 0.5 * derivative;
 
             // map pid to desired forward/brake targets (complementary)
             var desiredForward = Math.Max(0.0, Math.Min(1.0, pid));   // if pid>0 -> forward
@@ -1567,15 +1538,6 @@ namespace IngameScript
             inputLock = 0;
         }
 
-        const int HoldW = 1,
-            HoldA = 2,
-            HoldS = 4,
-            HoldD = 8,
-            HoldQ = 16,
-            HoldE = 32,
-            HoldC = 64,
-            HoldSpace = 128;
-
         void HoldMenuSeat()
         {
             if (!PlayerInCockpit())
@@ -1632,21 +1594,18 @@ namespace IngameScript
         int ReadHeldKeys()
         {
             int keys = 0;
-            if (pi.W()) keys |= HoldW;
-            if (pi.A()) keys |= HoldA;
-            if (pi.S()) keys |= HoldS;
-            if (pi.D()) keys |= HoldD;
-            if (pi.Q()) keys |= HoldQ;
-            if (pi.E()) keys |= HoldE;
-            if (pi.C()) keys |= HoldC;
-            if (pi.Space()) keys |= HoldSpace;
+            if (pi.W()) keys |= 1;
+            if (pi.A()) keys |= 2;
+            if (pi.S()) keys |= 4;
+            if (pi.D()) keys |= 8;
+            if (pi.Q()) keys |= 16;
+            if (pi.E()) keys |= 32;
+            if (pi.C()) keys |= 64;
+            if (pi.Space()) keys |= 128;
             return keys;
         }
 
-        bool ControlHeld()
-        {
-            return ReadHeldKeys() != 0;
-        }
+        bool ControlHeld() => ReadHeldKeys() != 0;
 
         void AbortShipContext(GridContext gc)
         {
@@ -1686,10 +1645,7 @@ namespace IngameScript
         /// FLIGHT
         ////////////////////////////////////////////////////////
 
-        bool GravityAlignedOverride(GridContext gc)
-        {
-            return GravityAlignedOverride(gc, false);
-        }
+        bool GravityAlignedOverride(GridContext gc) => GravityAlignedOverride(gc, false);
 
         bool GravityAlignedOverride(GridContext gc, bool checkSpeed)
         {
@@ -1879,10 +1835,7 @@ namespace IngameScript
             return false;
         }
 
-        double GetGravityRadius(double radius)
-        {
-            return radius * 1.32;
-        }
+        double GetGravityRadius(double radius) => radius * 1.32;
 
         ////////////////////////////////////////////////////////
         /// SAFE DEscENT
@@ -1911,7 +1864,6 @@ namespace IngameScript
 
         int stillTicks = 0;
         double lockEntryAgl = -1;
-        const int GROUND_TICKS = 180; // ~3 s at Update1
 
         // Down already: a gear is ready to lock, or we ask to descend and nothing moves for ~3 s.
         bool Touched(GridContext gc, double above, double target)
@@ -1934,7 +1886,7 @@ namespace IngameScript
                 stillTicks++;
             else
                 stillTicks = 0;
-            return stillTicks >= GROUND_TICKS;
+            return stillTicks >= 180;
         }
 
         void ProjectFall(double decel, double altitude, out double projected)

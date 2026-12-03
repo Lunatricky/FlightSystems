@@ -159,13 +159,9 @@ namespace IngameScript.Domain
                     Add(Gyros, block);
                 }
                 else if (IsBlockType<IMyLandingGear>(block) != null)
-                {
                     Add(Gears, block);
-                }
                 else if (IsBlockType<IMyCameraBlock>(block) != null)
-                {
                     cameras.Add((IMyCameraBlock)block);
-                }
                 else if (ic.ControlAntennas && IsBlockType<IMyRadioAntenna>(block) != null)
                 {
                     var antenna = (IMyRadioAntenna)block;
@@ -173,9 +169,7 @@ namespace IngameScript.Domain
                     if (Hlp.E(antenna.HudText)) antenna.HudText = GridName;
                 }
                 else
-                {
                     unfilteredBlocks.Add(block);
-                }
             }
 
             if (Controller == null)
@@ -570,7 +564,7 @@ namespace IngameScript.Domain
             dest.Add(surface);
         }
 
-        public static IMyTextSurface SetupSurface(IMyTextSurface surface, float fontSize = 1.7f)
+        static IMyTextSurface SetupSurface(IMyTextSurface surface, float fontSize = 1.7f)
         {
             if (PaintAsText)
             {
@@ -611,9 +605,7 @@ namespace IngameScript.Domain
             foreach (var tank in Tanks)
             {
                 if (IsHydrogenTank(tank))
-                {
                     H2Tanks.Add(tank);
-                }
             }
             return this;
         }
@@ -827,7 +819,7 @@ namespace IngameScript.Domain
             }
         }
 
-        public IMyBatteryBlock BackupBattery
+        IMyBatteryBlock BackupBattery
         {
             get
             {
@@ -840,10 +832,10 @@ namespace IngameScript.Domain
             }
         }
 
-        public List<IMyFunctionalBlock> ControlledBlocks => controlledBlocks;
-        public List<IMyFunctionalBlock> ControlledToolBlocks => controlledToolBlocks;
+        List<IMyFunctionalBlock> ControlledBlocks => controlledBlocks;
+        List<IMyFunctionalBlock> ControlledToolBlocks => controlledToolBlocks;
         public List<IMyShipConnector> Connectors => connectors;
-        public List<IMyGasTank> Tanks => tanks;
+        List<IMyGasTank> Tanks => tanks;
         public List<IMyGasTank> H2Tanks => h2Tanks;
         public List<IMyBatteryBlock> Batteries => batteries;
         public List<IMyRadioAntenna> Antennas => antennas;
@@ -853,9 +845,9 @@ namespace IngameScript.Domain
         public List<IMyThrust> BreakingThrusters => breakingThrusters;
         public List<IMyThrust> ForwardThrusters => forwardThrusters;
         public List<IMyThrust> UpwardThrusters => upwardThrusters;
-        public List<IMyThrust> IonThrusters => ionThrusters;
-        public List<IMyThrust> AtmoThrusters => atmoThrusters;
-        public List<IMyThrust> HydroThrusters => hydroThrusters;
+        List<IMyThrust> IonThrusters => ionThrusters;
+        List<IMyThrust> AtmoThrusters => atmoThrusters;
+        List<IMyThrust> HydroThrusters => hydroThrusters;
         public List<IMyGyro> Gyros => gyros;
         public List<IMyLandingGear> Gears => gears;
         public IMyCameraBlock RayCamera => rayCamera;
@@ -956,11 +948,9 @@ namespace IngameScript.Domain
                 BackupBattery.ChargeMode = ChargeMode.Recharge;
 
             foreach (var battery in Batteries)
-            {
                 battery.ChargeMode = ChargeMode.Auto;
-            }
         }
-        public void CleanSurfaces(List<IMyTextSurface> lcds)
+        void CleanSurfaces(List<IMyTextSurface> lcds)
         {
             if (PaintAsText)
                 return;

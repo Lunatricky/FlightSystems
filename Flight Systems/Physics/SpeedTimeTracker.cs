@@ -5,7 +5,6 @@ namespace IngameScript.Physics
     public class SpeedTimeTracker
     {
         List<SpeedTime> speedTimeValues;
-        const int SpeedTimeTrackerMaxSize = 100;
 
         public SpeedTimeTracker()
         {
@@ -14,7 +13,7 @@ namespace IngameScript.Physics
 
         public void AddValue(double speed, double time)
         {
-            if (speedTimeValues.Count >= SpeedTimeTrackerMaxSize)
+            if (speedTimeValues.Count >= 100)
             {
                 speedTimeValues.RemoveAt(0); // Remove the oldest
             }
@@ -25,9 +24,7 @@ namespace IngameScript.Physics
         {
             double avgSpeed = 0;
             foreach (var value in speedTimeValues)
-            {
                 avgSpeed += value.Speed;
-            }
             return avgSpeed / speedTimeValues.Count;
         }
     }

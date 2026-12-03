@@ -124,9 +124,7 @@ namespace IngameScript.Physics
                 }
             }
             else
-            {
                 peakGravity = double.NaN;
-            }
 
             if (command.State == MainState.Gps)
             {
@@ -173,7 +171,7 @@ namespace IngameScript.Physics
         public double UpVelocity => upVelocity;
         public double NetDecel => netDecel;
         public double DistanceToGPS => distanceToGPS;
-        public bool IsGpsOnPlanet => isGpsOnPlanet;
+        bool IsGpsOnPlanet => isGpsOnPlanet;
         public bool IsStopped => isStopped;
         public H2Totals H2Cache => h2Cache;
         public BatTotals BatCache => batCache;

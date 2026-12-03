@@ -56,7 +56,7 @@ namespace IngameScript
             followLine = -1;
         }
 
-        public void CopyFrom(Sprites src)
+        void CopyFrom(Sprites src)
         {
             Clear();
             if (src == null)
@@ -365,12 +365,12 @@ namespace IngameScript
             if (textMaxW < 1f)
                 textMaxW = 1f;
 
-            float scale = 1.3f, floor = scale * MenuFitFloor;
+            float scale = 1.3f, floor = scale * 0.8f;
             string line = SelectThisScreen, line2 = null;
             if (TextWidth(line, scale) > textMaxW)
             {
-                line = SelectLineTop;
-                line2 = SelectLineBottom;
+                line = "Press space to";
+                line2 = "select this screen";
                 float w1 = TextWidth(line, scale), w2 = TextWidth(line2, scale), widest = w1 > w2 ? w1 : w2;
                 if (widest > textMaxW && widest > 1f)
                 {
@@ -504,7 +504,7 @@ namespace IngameScript
                 var narrowText = narrow - 2f * textPad;
                 if (narrowText < 1f)
                     narrowText = 1f;
-                var scaleLine = narrowText / (BoxChars * DebugCharWidth);
+                var scaleLine = narrowText / (10 * DebugCharWidth);
                 if (scaleLine > baseScale)
                     scaleLine = baseScale;
                 if (scaleLine < DebugMinScale)
@@ -557,7 +557,7 @@ namespace IngameScript
                         boxW = 1f;
                     // LCD 2 pairs: the right value is the long one. Left keeps 40% of the row.
                     var lcd2Pair = n == 2 && stack == flightHud2;
-                    float pair = barW - gap, leftW = lcd2Pair ? pair * Lcd2Left : boxW;
+                    float pair = barW - gap, leftW = lcd2Pair ? pair * 0.5f : boxW;
                     if (leftW < 1f)
                         leftW = 1f;
                     var x = barX;
@@ -768,7 +768,7 @@ namespace IngameScript
             }
 
             // Column width stays on the longer budget so the bigger text does not force a second column.
-            float longest = ColumnChars * DebugCharWidth * measureScale, needW = longest + chrome;
+            float longest = 22 * DebugCharWidth * measureScale, needW = longest + chrome;
             if (needW < 1f)
                 needW = 1f;
 
@@ -786,10 +786,7 @@ namespace IngameScript
             return cols;
         }
 
-        int LineCount
-        {
-            get { return texts.Count; }
-        }
+        int LineCount => texts.Count;
 
         MySprite MakeRectSprite(Vector2 center, Vector2 size, Color backgroundColor)
         {
@@ -821,24 +818,14 @@ namespace IngameScript
         const float DebugLineHeight = 28.8f,
             DebugCharWidth = 15f,
             DebugMinScale = 0.35f;
-        // Drawn size fits this many chars in the narrowest box. Half of the old 22, so the text is about twice as tall.
-        const int BoxChars = 10,
-            ColumnChars = 22;
-        const float Lcd2Left = 0.5f;
         // Home, Flight, and the other short pages stay on their own line count.
         // A shorter page uses the 7-row bars. A longer list does not shrink past 10.
         const int MenuBarRows = 7,
             MenuCapRows = 10;
-        const float MenuFitFloor = 0.8f;
         const string TextMark = "-",
-            SelectThisScreen = "Press space to select this screen",
-            SelectLineTop = "Press space to",
-            SelectLineBottom = "select this screen";
+            SelectThisScreen = "Press space to select this screen";
 
-        static bool IsMenu(Sprites stack)
-        {
-            return stack != flightHud1 && stack != flightHud2;
-        }
+        static bool IsMenu(Sprites stack) => stack != flightHud1 && stack != flightHud2;
 
         static int MenuScaleRows(Sprites stack)
         {

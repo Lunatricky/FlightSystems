@@ -9,10 +9,7 @@ namespace IngameScript
     {
         const string FlightSection = "Flight Systems",
             ConnectorSection = "Connector",
-            StaticKey = "Static",
-            LegacyDockMe = "FS_DOCK=Me",
-            LegacyDockOther = "FS_DOCK=Other",
-            LegacyStatic = "FS_STATIC=1";
+            StaticKey = "Static";
 
         static MyIni parsed = new MyIni();
         static StringBuilder built = new StringBuilder();
@@ -21,9 +18,9 @@ namespace IngameScript
         {
             if (Hlp.D(block))
                 return;
-            RemoveExactLineFrom(block, LegacyDockMe);
-            RemoveExactLineFrom(block, LegacyDockOther);
-            RemoveExactLineFrom(block, LegacyStatic);
+            RemoveExactLineFrom(block, "FS_DOCK=Me");
+            RemoveExactLineFrom(block, "FS_DOCK=Other");
+            RemoveExactLineFrom(block, "FS_STATIC=1");
         }
 
         // Own-grid connectors only. An arm on a rotor is left alone.
@@ -246,7 +243,7 @@ namespace IngameScript
             return true;
         }
 
-        public static string AppendExactLine(string data, string line)
+        static string AppendExactLine(string data, string line)
         {
             if (Hlp.E(data))
                 return line;
@@ -255,7 +252,7 @@ namespace IngameScript
             return data + "\n" + line;
         }
 
-        public static string RemoveExactLine(string data, string line)
+        static string RemoveExactLine(string data, string line)
         {
             if (Hlp.E(data) || !HasExactLine(data, line))
                 return data;

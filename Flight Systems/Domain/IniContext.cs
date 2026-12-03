@@ -387,12 +387,9 @@ namespace IngameScript.Domain
             }
         }
 
-        public static string FormatRgb(Color color)
-        {
-            return color.R + "," + color.G + "," + color.B;
-        }
+        public static string FormatRgb(Color color) => color.R + "," + color.G + "," + color.B;
 
-        public bool NeedsColorSeed { get { return colorSeed && !colorRead; } }
+        public bool NeedsColorSeed => colorSeed && !colorRead;
 
         public void SeedScreenColors(Color font, Color background)
         {
@@ -436,9 +433,7 @@ namespace IngameScript.Domain
 
             foreach (var sectionName in sectionsNames)
                 if (!ini.ContainsSection(sectionName))
-                {
                     ini.AddSection(sectionName);
-                }
 
 
             // ───────────────────────────────────────────
@@ -786,9 +781,7 @@ namespace IngameScript.Domain
 
             MainState state;
             if (!EnumLabels.TryState(ini.Get(CommandSection, KeyState).ToString(""), out state))
-            {
                 return;
-            }
             if (state == MainState.Idle || state == MainState.Abort || state == MainState.Reload)
                 return;
 
@@ -797,9 +790,7 @@ namespace IngameScript.Domain
             {
                 Step parsed;
                 if (!EnumLabels.TryStep(ini.Get(CommandSection, KeyStep).ToString(""), out parsed))
-                {
                     return;
-                }
                 step = parsed == Step.Toggle ? Step.On : parsed;
             }
 
@@ -808,9 +799,7 @@ namespace IngameScript.Domain
             {
                 AutoLandState parsedLand;
                 if (!EnumLabels.TryLand(ini.Get(CommandSection, KeyLand).ToString(""), out parsedLand))
-                {
                     return;
-                }
                 land = parsedLand;
             }
 
@@ -819,48 +808,34 @@ namespace IngameScript.Domain
             {
                 double parsedNumber;
                 if (!double.TryParse(ini.Get(CommandSection, KeyNumber).ToString(""), out parsedNumber))
-                {
                     return;
-                }
                 number = parsedNumber;
             }
 
             bool hasX = ini.ContainsKey(CommandSection, KeyX), hasY = ini.ContainsKey(CommandSection, KeyY);
             var hasZ = ini.ContainsKey(CommandSection, KeyZ);
             if (state == MainState.Gps && (!hasX || !hasY || !hasZ))
-            {
                 return;
-            }
 
             var target = false;
             int x = 0, y = 0, z = 0;
             if (hasX || hasY || hasZ)
             {
                 if (!hasX || !hasY || !hasZ)
-                {
                     return;
-                }
                 double dx, dy, dz;
                 if (!double.TryParse(ini.Get(CommandSection, KeyX).ToString(""), out dx))
-                {
                     return;
-                }
                 if (!double.TryParse(ini.Get(CommandSection, KeyY).ToString(""), out dy))
-                {
                     return;
-                }
                 if (!double.TryParse(ini.Get(CommandSection, KeyZ).ToString(""), out dz))
-                {
                     return;
-                }
                 x = GpsStore.NearestMeter(dx);
                 y = GpsStore.NearestMeter(dy);
                 z = GpsStore.NearestMeter(dz);
                 target = x != 0 || y != 0 || z != 0;
                 if (state == MainState.Gps && !target)
-                {
                     return;
-                }
             }
 
             savedState = state;

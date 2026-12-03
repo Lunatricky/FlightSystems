@@ -42,7 +42,7 @@ namespace IngameScript.Utils
             PrepareController();
         }
 
-        public void PrepareController()
+        void PrepareController()
         {
             if (controller == null)
                 return;
@@ -53,9 +53,7 @@ namespace IngameScript.Utils
         public void ResetControllers(List<IMyShipController> controllers)
         {
             foreach (var controller in controllers)
-            {
                 controller.IsMainCockpit = false;
-            }
             if (controller == null) return;
             controller.ControlThrusters = true;
             controller.ControlWheels = true;

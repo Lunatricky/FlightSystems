@@ -41,7 +41,7 @@ namespace IngameScript
 
     class MenuScreens
     {
-        public int SelectedRow = 1;
+        int SelectedRow = 1;
         public bool IsDefaultScreen;
         GpsMenu gpsMenu = new GpsMenu();
         MenuView view = MenuView.Home;
@@ -116,10 +116,7 @@ namespace IngameScript
             return edge;
         }
 
-        public bool ShouldClose(IniContext ic)
-        {
-            return cEdge && view == MenuView.Home;
-        }
+        public bool ShouldClose(IniContext ic) => cEdge && view == MenuView.Home;
 
         public void Handle(
             PlayerInput pi,

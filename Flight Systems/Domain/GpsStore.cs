@@ -7,7 +7,7 @@ namespace IngameScript.Domain
 {
     class GpsStore
     {
-        public const string LibrarySection = "GPS Library";
+        const string LibrarySection = "GPS Library";
         const string LibraryHeader = "[GPS Library]";
 
         List<GpsWaypoint> items = new List<GpsWaypoint>();
@@ -107,10 +107,7 @@ namespace IngameScript.Domain
             return "New GPS " + n;
         }
 
-        public static int NearestMeter(double value)
-        {
-            return (int)Math.Round(value, MidpointRounding.AwayFromZero);
-        }
+        public static int NearestMeter(double value) => (int)Math.Round(value, MidpointRounding.AwayFromZero);
 
         static string TakeLine(string text, ref int i, out int contentEnd, out string newline)
         {
@@ -311,10 +308,7 @@ namespace IngameScript.Domain
             return int.TryParse(key, out number) && number > 0;
         }
 
-        static bool IsCount(string key)
-        {
-            return string.Equals(key, "Count", Hlp.OC);
-        }
+        static bool IsCount(string key) => string.Equals(key, "Count", Hlp.OC);
 
         static bool IsSectionHeader(string trimmed)
         {

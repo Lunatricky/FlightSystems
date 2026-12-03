@@ -180,9 +180,6 @@ namespace IngameScript
             else if (row > max) row = min;
         }
 
-        Color RowColor(int r, Color color)
-        {
-            return row == r ? ColorMap.SelectedColor(color, 0.2) : color;
-        }
+        Color RowColor(int r, Color color) => row == r ? ColorMap.SelectedColor(color, 0.2) : color;
     }
 }

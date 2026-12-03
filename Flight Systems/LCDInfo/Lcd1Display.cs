@@ -29,17 +29,11 @@ namespace IngameScript
             stateLine.Append("State: " + EnumLabels.State(command.State));
 
             if (command.Param.AutoLandState != AutoLandState.Idle)
-            {
                 stateLine.Append(" - " + EnumLabels.Land(command.Param.AutoLandState));
-            }
             else if (command.Param.Step != Step.Toggle)
-            {
                 stateLine.Append(" - " + EnumLabels.StepName(command.Param.Step));
-            }
             if (command.Param.Number != 0)
-            {
                 stateLine.Append(" - " + command.Param.Number);
-            }
 
             spt.Add(stateLine.ToString());
 
