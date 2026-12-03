@@ -10,133 +10,133 @@ namespace IngameScript.Domain
 {
     public class IniContext
     {
-        readonly MyIni ini = new MyIni();
-        readonly GridContext gc;
-        readonly GpsStore gps = new GpsStore();
-        readonly List<string> snapSection = new List<string>();
-        readonly List<string> snapKey = new List<string>();
-        readonly List<string> snapValue = new List<string>();
-        readonly List<string> sectionScratch = new List<string>();
-        readonly List<MyIniKey> keyScratch = new List<MyIniKey>();
-        string seenCustomData;
-        string parsedText;
-        string pendingSection;
-        string pendingKey;
-        string pendingValue;
-        bool reloadPending;
-        bool commandRead;
-        bool restoreHold;
-        bool colorSeed;
-        bool colorRead;
-        bool forceColorWrite;
+        MyIni ini = new MyIni();
+        GridContext gc;
+        GpsStore gps = new GpsStore();
+        List<string> snapSection = new List<string>(),
+            snapKey = new List<string>(),
+            snapValue = new List<string>(),
+            sectionScratch = new List<string>();
+        List<MyIniKey> keyScratch = new List<MyIniKey>();
+        string seenCustomData,
+            parsedText,
+            pendingSection,
+            pendingKey,
+            pendingValue;
+        bool reloadPending,
+            commandRead,
+            restoreHold,
+            colorSeed,
+            colorRead,
+            forceColorWrite;
         MainState savedState = MainState.Idle;
         Step savedStep = Step.Toggle;
         AutoLandState savedLand = AutoLandState.Idle;
         double savedNumber;
         bool savedTarget;
-        int savedX;
-        int savedY;
-        int savedZ;
+        int savedX,
+            savedY,
+            savedZ;
 
-        bool iniChanged;
-        bool badCustomData;
+        bool iniChanged,
+            badCustomData;
         public bool BadCustomData => badCustomData;
 
         //ToggleSection
         public const string ToggleSection = "Toggles";
 
-        public const string FLIGHT_SYSTEMS = "Flight Systems";
-        public const string ANALOG_THROTLE = "Analog Throtle";
-        public const string LOW_FUEL_LAND = "Low Fuel Auto Land";
-        public const string DOCK_MODE = "Dock Mode";
-        public const string CONTROL_ANTENNAS = "Control Antennas";
-        public const string RENAME_SUBGRIDS = "Rename Subgrids";
-        public const string PAINT_SURFACES = "Change Screen Colors";
-        public const string TRANSPARENTLCD = "Keep LCD Transparency";
-        public const string TEXT_PANELS = "Text Panels";
-        public const string HomeConnectorTag = "[FS_home]";
+        public const string FLIGHT_SYSTEMS = "Flight Systems",
+            ANALOG_THROTLE = "Analog Throtle",
+            LOW_FUEL_LAND = "Low Fuel Auto Land",
+            DOCK_MODE = "Dock Mode",
+            CONTROL_ANTENNAS = "Control Antennas",
+            RENAME_SUBGRIDS = "Rename Subgrids",
+            PAINT_SURFACES = "Change Screen Colors",
+            TRANSPARENTLCD = "Keep LCD Transparency",
+            TEXT_PANELS = "Text Panels",
+            HomeConnectorTag = "[FS_home]";
 
-        const bool DefaultFlightSystems = true;
-        const bool DefaultAnalogThrotle = false;
-        const bool DefaultLowFuelLand = false;
-        const bool DefaultDockMode = false;
-        const bool DefaultControlAntennas = false;
-        const bool DefaultRenameSubgrids = false;
-        const bool DefaultPaintSurfaces = false;
-        const bool DefaultTransparentLCD = true;
-        const bool DefaultTextPanels = false;
+        const bool DefaultFlightSystems = true,
+            DefaultAnalogThrotle = false,
+            DefaultLowFuelLand = false,
+            DefaultDockMode = false,
+            DefaultControlAntennas = false,
+            DefaultRenameSubgrids = false,
+            DefaultPaintSurfaces = false,
+            DefaultTransparentLCD = true,
+            DefaultTextPanels = false;
 
-        bool allowFlightSystems = DefaultFlightSystems;
-        bool analogThrotle = DefaultAnalogThrotle;
-        bool allowLowFuelLand = DefaultLowFuelLand;
-        bool allowDockMode = DefaultDockMode;
-        bool controlAntennas = DefaultControlAntennas;
-        bool renameSubgrids = DefaultRenameSubgrids;
-        bool paintSurfaces = DefaultPaintSurfaces;
-        bool transparentLCD = DefaultTransparentLCD;
-        bool textPanels = DefaultTextPanels;
+        bool allowFlightSystems = DefaultFlightSystems,
+            analogThrotle = DefaultAnalogThrotle,
+            allowLowFuelLand = DefaultLowFuelLand,
+            allowDockMode = DefaultDockMode,
+            controlAntennas = DefaultControlAntennas,
+            renameSubgrids = DefaultRenameSubgrids,
+            paintSurfaces = DefaultPaintSurfaces,
+            transparentLCD = DefaultTransparentLCD,
+            textPanels = DefaultTextPanels;
         int toggleBits;
 
         //Restore state from server restart section
-        const string CommandSection = "Command";
-        const string KeyState = "State";
-        const string KeyStep = "Step";
-        const string KeyLand = "AutoLand";
-        const string KeyNumber = "Number";
-        const string KeyX = "X";
-        const string KeyY = "Y";
-        const string KeyZ = "Z";
+        const string CommandSection = "Command",
+            KeyState = "State",
+            KeyStep = "Step",
+            KeyLand = "AutoLand",
+            KeyNumber = "Number",
+            KeyX = "X",
+            KeyY = "Y",
+            KeyZ = "Z";
 
         //NamesTagsSection
         const string GridSection = "Grid tags";
 
         const string INI_GRID_NAME = "Name";
 
-        const string INI_CONTROLLER_TAG = "RC";
-        const string INI_COCKPIT_TAG = "Cockpit";
-        const string INI_IGNORE_TAG = "Ignore";
-        const string INI_LCD1_TAG = "LCD 1";
-        const string INI_LCD2_TAG = "LCD 2";
-        const string INI_MENU_TAG = "Menu";
-        const string INI_RAY_CAMERA_TAG = "Ray Cam";
-        const string BACKUP_BATTERY_TAG = "Backup batt";
+        const string INI_CONTROLLER_TAG = "RC",
+            INI_COCKPIT_TAG = "Cockpit",
+            INI_IGNORE_TAG = "Ignore",
+            INI_LCD1_TAG = "LCD 1",
+            INI_LCD2_TAG = "LCD 2",
+            INI_MENU_TAG = "Menu",
+            INI_RAY_CAMERA_TAG = "Ray Cam",
+            BACKUP_BATTERY_TAG = "Backup batt";
 
-        string controllerTag = "[FS_reference]";
-        string cockpitTag = "[FS_cockpit]";
-        string ignoreTag = "[FS_ignore]";
-        string lcd1Tag = "[FS_lcd1]";
-        string lcd2Tag = "[FS_lcd2]";
-        string lcdMenuTag = "[FS_menu]";
-        string rayCameraTag = "[FS_ray]";
-        string backupBatteryTag = "[FS_backup]";
+        string controllerTag = "[FS_reference]",
+            cockpitTag = "[FS_cockpit]",
+            ignoreTag = "[FS_ignore]",
+            lcd1Tag = "[FS_lcd1]",
+            lcd2Tag = "[FS_lcd2]",
+            lcdMenuTag = "[FS_menu]",
+            rayCameraTag = "[FS_ray]",
+            backupBatteryTag = "[FS_backup]";
 
         //Dock Mode section
         const string DockSection = "Dock groups and tags";
 
-        const string INI_DOCK_GROUP = "Dock";
-        const string INI_DOCK_TRIGGER_GROUP = "Trigger";
-        const string INI_LANDING_PAD_GROUP = "LPad";
+        const string INI_DOCK_GROUP = "Dock",
+            INI_DOCK_TRIGGER_GROUP = "Trigger",
+            INI_LANDING_PAD_GROUP = "LPad";
 
-        const string INI_OVERRIDE_BLOCKS_TAG = "Override Blocks";
-        const string INI_DOCK_TRIGGER_TAG = "Trigger Tag";
-        const string INI_LANDING_PAD_TAG = "LPad Tag";
+        const string INI_OVERRIDE_BLOCKS_TAG = "Override Blocks",
+            INI_DOCK_TRIGGER_TAG = "Trigger Tag",
+            INI_LANDING_PAD_TAG = "LPad Tag";
 
-        string dockGroup = "-Dock Mode";
-        string dockTriggerGroup = "-Dock trigger";
-        string landingPadGroup = "-Landing pad";
+        string dockGroup = "-Dock Mode",
+            dockTriggerGroup = "-Dock trigger",
+            landingPadGroup = "-Landing pad";
 
-        string overrideBlockTag = "[FS_override]";
-        string dockTriggerTag = "[FS_trigger]";
-        string landingPadTag = "[FS_pad]";
+        string overrideBlockTag = "[FS_override]",
+            dockTriggerTag = "[FS_trigger]",
+            landingPadTag = "[FS_pad]";
 
         //Params section
         public const string ParamsSection = "Params";
 
-        public const string MAX_SPEED = "Max Speed";
-        public const string CRUISE_SPEED = "Cruise Speed";
-        public const string CNAV_ALTITUDE = "Cnav Alt";
-        public const string DISTANCE_TO_GPS = "Dist to GPS";
-        public const string MINIMUM_ACCEPTED_FUEL = "Min Fuel";
+        public const string MAX_SPEED = "Max Speed",
+            CRUISE_SPEED = "Cruise Speed",
+            CNAV_ALTITUDE = "Cnav Alt",
+            DISTANCE_TO_GPS = "Dist to GPS",
+            MINIMUM_ACCEPTED_FUEL = "Min Fuel";
 
         public string[] IniParamList = new string[5] { MAX_SPEED, CRUISE_SPEED, CNAV_ALTITUDE, DISTANCE_TO_GPS, MINIMUM_ACCEPTED_FUEL };
 
@@ -149,23 +149,23 @@ namespace IngameScript.Domain
         //Surface colors section
         public const string SurfaceColorsSection = "Screen Colors";
 
-        public const string LCDBACKGROUNDCOLOR = "LCD Background Color";
-        public const string LCDFONTCOLOR = "LCD Font Color";
-        public const string SPRITEMENUCOLOR = "Sprite Menu Color";
-        public const string SPRITEBACKGROUNDCOLOR = "Sprite Background Color";
-        public const string SPRITEFONTCOLOR = "Sprite Font Color";
+        public const string LCDBACKGROUNDCOLOR = "LCD Background Color",
+            LCDFONTCOLOR = "LCD Font Color",
+            SPRITEMENUCOLOR = "Sprite Menu Color",
+            SPRITEBACKGROUNDCOLOR = "Sprite Background Color",
+            SPRITEFONTCOLOR = "Sprite Font Color";
 
-        static readonly Color DefaultLcdBackground = new Color(0, 0, 0);
-        static readonly Color DefaultLcdFont = new Color(255, 255, 255);
-        static readonly Color DefaultSpriteMenu = new Color(255, 255, 255);
-        static readonly Color DefaultSpriteBackground = new Color(0, 0, 0);
-        static readonly Color DefaultSpriteFont = new Color(255, 255, 255);
+        static Color DefaultLcdBackground = new Color(0, 0, 0),
+            DefaultLcdFont = new Color(255, 255, 255),
+            DefaultSpriteMenu = new Color(255, 255, 255),
+            DefaultSpriteBackground = new Color(0, 0, 0),
+            DefaultSpriteFont = new Color(255, 255, 255);
 
-        Color lcdBackgroundColor = DefaultLcdBackground;
-        Color lcdFontColor = DefaultLcdFont;
-        Color spriteMenuColor = DefaultSpriteMenu;
-        Color spriteBackgroundColor = DefaultSpriteBackground;
-        Color spriteFontColor = DefaultSpriteFont;
+        Color lcdBackgroundColor = DefaultLcdBackground,
+            lcdFontColor = DefaultLcdFont,
+            spriteMenuColor = DefaultSpriteMenu,
+            spriteBackgroundColor = DefaultSpriteBackground,
+            spriteFontColor = DefaultSpriteFont;
 
         public IniContext(GridContext gc)
         {

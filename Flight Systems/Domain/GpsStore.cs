@@ -10,7 +10,7 @@ namespace IngameScript.Domain
         public const string LibrarySection = "GPS Library";
         const string LibraryHeader = "[GPS Library]";
 
-        readonly List<GpsWaypoint> items = new List<GpsWaypoint>();
+        List<GpsWaypoint> items = new List<GpsWaypoint>();
 
         public int Count => items.Count;
 

@@ -13,31 +13,31 @@ namespace IngameScript
         // A surface in the menu list and in LCD 1 or LCD 2 stays in both.
         // Closed, that panel is the flight HUD. Open, the menu fills the whole panel.
         // Menu-only surfaces still get the idle flight-command list.
-        static List<IMyTextSurface> flight1;
-        static List<IMyTextSurface> flight2;
-        static List<IMyTextSurface> flightSettings;
+        static List<IMyTextSurface> flight1,
+            flight2,
+            flightSettings;
         static bool flightSettingsOpen;
-        static Sprites flightHud1;
-        static Sprites flightHud2;
-        static Sprites flightMenu;
-        static readonly List<IMyTextSurface> painted = new List<IMyTextSurface>();
-        static readonly StringBuilder textOut = new StringBuilder();
+        static Sprites flightHud1,
+            flightHud2,
+            flightMenu;
+        static List<IMyTextSurface> painted = new List<IMyTextSurface>();
+        static StringBuilder textOut = new StringBuilder();
         static IMyTextSurface markedPanel;
         static int spriteTicks;
-        static bool leadEmptySprite;
-        static bool leadArmed;
+        static bool leadEmptySprite,
+            leadArmed;
 
-        readonly IniContext ic;
-        readonly StringBuilder measure = new StringBuilder();
-        readonly List<MySprite> spriteBuf = new List<MySprite>();
-        readonly Sprites[] shown = new Sprites[3];
+        IniContext ic;
+        StringBuilder measure = new StringBuilder();
+        List<MySprite> spriteBuf = new List<MySprite>();
+        Sprites[] shown = new Sprites[3];
 
-        readonly List<string> texts = new List<string>();
-        readonly List<string> boxB = new List<string>();
-        readonly List<string> boxC = new List<string>();
-        readonly List<float> bar = new List<float>();
-        readonly List<Color> BackgroundColors = new List<Color>();
-        readonly List<Color> FontColors = new List<Color>();
+        List<string> texts = new List<string>(),
+            boxB = new List<string>(),
+            boxC = new List<string>();
+        List<float> bar = new List<float>();
+        List<Color> BackgroundColors = new List<Color>(),
+            FontColors = new List<Color>();
         int followLine = -1;
 
         public Sprites(IniContext ic)
@@ -847,22 +847,22 @@ namespace IngameScript
             };
         }
 
-        const float DebugLineHeight = 28.8f;
-        const float DebugCharWidth = 15f;
-        const float DebugMinScale = 0.35f;
+        const float DebugLineHeight = 28.8f,
+            DebugCharWidth = 15f,
+            DebugMinScale = 0.35f;
         // Drawn size fits this many chars in the narrowest box. Half of the old 22, so the text is about twice as tall.
-        const int BoxChars = 10;
-        const int ColumnChars = 22;
+        const int BoxChars = 10,
+            ColumnChars = 22;
         const float Lcd2Left = 0.5f;
         // Home, Flight, and the other short pages stay on their own line count.
         // A shorter page uses the 7-row bars. A longer list does not shrink past 10.
-        const int MenuBarRows = 7;
-        const int MenuCapRows = 10;
+        const int MenuBarRows = 7,
+            MenuCapRows = 10;
         const float MenuFitFloor = 0.8f;
-        const string TextMark = "-";
-        const string SelectThisScreen = "Press space to select this screen";
-        const string SelectLineTop = "Press space to";
-        const string SelectLineBottom = "select this screen";
+        const string TextMark = "-",
+            SelectThisScreen = "Press space to select this screen",
+            SelectLineTop = "Press space to",
+            SelectLineBottom = "select this screen";
 
         static bool IsMenu(Sprites stack)
         {

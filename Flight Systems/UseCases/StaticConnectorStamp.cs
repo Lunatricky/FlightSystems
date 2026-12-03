@@ -7,15 +7,15 @@ namespace IngameScript
     // Exact custom-data lines, plus the [Connector] Static flag visitors read.
     class StaticConnectorStamp
     {
-        const string FlightSection = "Flight Systems";
-        const string ConnectorSection = "Connector";
-        const string StaticKey = "Static";
-        const string LegacyDockMe = "FS_DOCK=Me";
-        const string LegacyDockOther = "FS_DOCK=Other";
-        const string LegacyStatic = "FS_STATIC=1";
+        const string FlightSection = "Flight Systems",
+            ConnectorSection = "Connector",
+            StaticKey = "Static",
+            LegacyDockMe = "FS_DOCK=Me",
+            LegacyDockOther = "FS_DOCK=Other",
+            LegacyStatic = "FS_STATIC=1";
 
-        static readonly MyIni parsed = new MyIni();
-        static readonly StringBuilder built = new StringBuilder();
+        static MyIni parsed = new MyIni();
+        static StringBuilder built = new StringBuilder();
 
         public static void StripLegacyLines(IMyTerminalBlock block)
         {

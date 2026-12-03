@@ -9,7 +9,7 @@ namespace IngameScript.Domain
     /// </summary>
     public class IniSnapshot
     {
-        readonly Dictionary<string, string> values = new Dictionary<string, string>();
+        Dictionary<string, string> values = new Dictionary<string, string>();
 
         public bool ReadAndDetectChange(MyIni ini, string section, string key, object newVal)
         {

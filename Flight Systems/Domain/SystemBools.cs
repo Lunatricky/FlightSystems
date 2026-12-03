@@ -4,13 +4,13 @@ namespace IngameScript.Domain
 {
     public struct SystemBools
     {
-        public bool CruiseToggle;
-        public bool OrbitToggle;
-        public bool CNavToggle;
-        public bool LandToggle;
-        public bool GpsToggle;
-        public bool LastCheckIsOnNatGrav;
-        public bool StopCruiseWhenOutOfGrav;
+        public bool CruiseToggle,
+            OrbitToggle,
+            CNavToggle,
+            LandToggle,
+            GpsToggle,
+            LastCheckIsOnNatGrav,
+            StopCruiseWhenOutOfGrav;
 
         public void SetModeOn(MainState modeName)
         {

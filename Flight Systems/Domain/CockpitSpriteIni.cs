@@ -22,13 +22,13 @@ namespace IngameScript.Domain
     /// </summary>
     public class CockpitSpriteIni : ICockpitSpriteSlots, IBlockIniSync
     {
-        public const string Section = "Flight Systems";
-        public const string LCD1 = "LCD1";
-        public const string LCD2 = "LCD2";
-        public const string LCDMENU = "LCDMenu";
+        public const string Section = "Flight Systems",
+            LCD1 = "LCD1",
+            LCD2 = "LCD2",
+            LCDMENU = "LCDMenu";
 
-        readonly MyIni ini = new MyIni();
-        readonly IniSnapshot snapshot = new IniSnapshot();
+        MyIni ini = new MyIni();
+        IniSnapshot snapshot = new IniSnapshot();
 
         public string Lcd1 { get; private set; }
         public string Lcd2 { get; private set; }

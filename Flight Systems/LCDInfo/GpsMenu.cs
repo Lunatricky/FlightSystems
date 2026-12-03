@@ -19,8 +19,8 @@ namespace IngameScript
 
         GpsView view;
         bool spacePressed;
-        int row = 1;
-        int selectedIndex;
+        int row = 1,
+            selectedIndex;
 
         public void Open()
         {

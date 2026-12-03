@@ -18,21 +18,21 @@ namespace IngameScript.Domain
         IMyGridTerminalSystem gridTS;
         IMyProgrammableBlock me;
 
-        string gridName;
-        string ignoreTag;
-        string lcd1Tag;
-        string lcd2Tag;
-        string lcdMenuTag;
-        string cockpitTag;
-        string backupTag;
+        string gridName,
+            ignoreTag,
+            lcd1Tag,
+            lcd2Tag,
+            lcdMenuTag,
+            cockpitTag,
+            backupTag;
 
-        readonly Dictionary<long, CockpitSpriteIni> cockpitSpriteInis = new Dictionary<long, CockpitSpriteIni>();
+        Dictionary<long, CockpitSpriteIni> cockpitSpriteInis = new Dictionary<long, CockpitSpriteIni>();
         bool cockpitIniChanged;
 
-        readonly StringBuilder errorMessage;
+        StringBuilder errorMessage;
 
-        double gridHeight;
-        double gridLength;
+        double gridHeight,
+            gridLength;
 
         IMyRemoteControl controller;
         IMyBatteryBlock backupBattery;
@@ -40,42 +40,42 @@ namespace IngameScript.Domain
         ShipType shipType;
 
         List<IMyTerminalBlock> unfilteredBlocks = new List<IMyTerminalBlock>();
-        List<IMyFunctionalBlock> controlledBlocks = new List<IMyFunctionalBlock>();
-        List<IMyFunctionalBlock> controlledToolBlocks = new List<IMyFunctionalBlock>();
+        List<IMyFunctionalBlock> controlledBlocks = new List<IMyFunctionalBlock>(),
+            controlledToolBlocks = new List<IMyFunctionalBlock>();
         List<IMyShipConnector> connectors = new List<IMyShipConnector>();
         List<IMyLandingGear> gears = new List<IMyLandingGear>();
-        List<IMyGasTank> tanks = new List<IMyGasTank>();
-        List<IMyGasTank> h2Tanks = new List<IMyGasTank>();
+        List<IMyGasTank> tanks = new List<IMyGasTank>(),
+            h2Tanks = new List<IMyGasTank>();
         List<IMyBatteryBlock> batteries = new List<IMyBatteryBlock>();
         List<IMyRadioAntenna> antennas = new List<IMyRadioAntenna>();
-        List<IMyShipController> controllers = new List<IMyShipController>();
-        List<IMyShipController> cockpits = new List<IMyShipController>();
+        List<IMyShipController> controllers = new List<IMyShipController>(),
+            cockpits = new List<IMyShipController>();
 
-        List<IMyThrust> thrusters = new List<IMyThrust>();
-        List<IMyThrust> breakingThrusters = new List<IMyThrust>();
-        List<IMyThrust> forwardThrusters = new List<IMyThrust>();
-        List<IMyThrust> upwardThrusters = new List<IMyThrust>(); 
-        List<IMyThrust> ionThrusters = new List<IMyThrust>();
-        List<IMyThrust> atmoThrusters = new List<IMyThrust>();
-        List<IMyThrust> hydroThrusters = new List<IMyThrust>();
+        List<IMyThrust> thrusters = new List<IMyThrust>(),
+            breakingThrusters = new List<IMyThrust>(),
+            forwardThrusters = new List<IMyThrust>(),
+            upwardThrusters = new List<IMyThrust>(),
+            ionThrusters = new List<IMyThrust>(),
+            atmoThrusters = new List<IMyThrust>(),
+            hydroThrusters = new List<IMyThrust>();
 
         List<IMyGyro> gyros = new List<IMyGyro>();
-        readonly List<IMyCameraBlock> cameras = new List<IMyCameraBlock>();
-        readonly List<long> ownGridIds = new List<long>();
+        List<IMyCameraBlock> cameras = new List<IMyCameraBlock>();
+        List<long> ownGridIds = new List<long>();
         IMyCameraBlock rayCamera;
 
 
 
-        List<IMyTextSurface> lcds1 = new List<IMyTextSurface>();
-        List<IMyTextSurface> lcds2 = new List<IMyTextSurface>();
-        List<IMyTextSurface> lcdsMenu = new List<IMyTextSurface>();
+        List<IMyTextSurface> lcds1 = new List<IMyTextSurface>(),
+            lcds2 = new List<IMyTextSurface>(),
+            lcdsMenu = new List<IMyTextSurface>();
         IniContext screenIni;
-        bool sawMenuColor;
-        bool sawLcd1Color;
-        Color menuFont;
-        Color menuBack;
-        Color lcd1Font;
-        Color lcd1Back;
+        bool sawMenuColor,
+            sawLcd1Color;
+        Color menuFont,
+            menuBack,
+            lcd1Font,
+            lcd1Back;
 
         List<IMyTextSurface> surfaces = new List<IMyTextSurface>();
 

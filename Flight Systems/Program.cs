@@ -22,56 +22,56 @@ namespace IngameScript
 
         Command command;
         MenuScreens menuHud;
-        Sprites hudStack1;
-        Sprites hudStack2;
-        Sprites menuStack;
+        Sprites hudStack1,
+            hudStack2,
+            menuStack;
 
-        int inputLock = 0;
-        int tickSplit = 3;
-        int tick;
-        int tickCount;
+        int inputLock = 0,
+            tickSplit = 3,
+            tick,
+            tickCount;
         double timeSinceLastRun;
 
         //Dock Mode
-        bool isDocked;
-        bool isDockMode;
-        bool lastDockMode;
-        bool anyConnected;
-        int connectorSafePasses;
-        int connectorSafeMisses;
-        bool knownGridStatic;
-        bool dockWarning;
-        int dockWarningTicks;
-        int dockWarningRow = 1;
-        int dockPressCount;
-        int ticksSinceDockPress;
-        bool dockSeatsHeld;
-        bool dockLatch;
-        bool autoDockSuppress;
-        bool suppressSawUnsafe;
-        readonly List<IMyLandingGear> constructGears = new List<IMyLandingGear>();
-        readonly List<IMyLandingGear> dockTriggerGroup = new List<IMyLandingGear>();
-        readonly List<IMyShipConnector> constructConnectors = new List<IMyShipConnector>();
-        readonly List<IMyShipConnector> dockTriggerConnectors = new List<IMyShipConnector>();
-        readonly List<IMyShipConnector> landingPadConnectors = new List<IMyShipConnector>();
-        readonly List<IMyShipConnector> ownGridConnectors = new List<IMyShipConnector>();
-        readonly List<long> lastTriggerGearIds = new List<long>();
-        readonly List<long> lastTriggerConnectorIds = new List<long>();
-        readonly List<long> lastPadConnectorIds = new List<long>();
-        readonly List<long> sampleTriggerGearIds = new List<long>();
-        readonly List<long> sampleTriggerConnectorIds = new List<long>();
-        readonly List<long> samplePadConnectorIds = new List<long>();
+        bool isDocked,
+            isDockMode,
+            lastDockMode,
+            anyConnected;
+        int connectorSafePasses,
+            connectorSafeMisses;
+        bool knownGridStatic,
+            dockWarning;
+        int dockWarningTicks,
+            dockWarningRow = 1,
+            dockPressCount,
+            ticksSinceDockPress;
+        bool dockSeatsHeld,
+            dockLatch,
+            autoDockSuppress,
+            suppressSawUnsafe;
+        List<IMyLandingGear> constructGears = new List<IMyLandingGear>(),
+            dockTriggerGroup = new List<IMyLandingGear>();
+        List<IMyShipConnector> constructConnectors = new List<IMyShipConnector>(),
+            dockTriggerConnectors = new List<IMyShipConnector>(),
+            landingPadConnectors = new List<IMyShipConnector>(),
+            ownGridConnectors = new List<IMyShipConnector>();
+        List<long> lastTriggerGearIds = new List<long>(),
+            lastTriggerConnectorIds = new List<long>(),
+            lastPadConnectorIds = new List<long>(),
+            sampleTriggerGearIds = new List<long>(),
+            sampleTriggerConnectorIds = new List<long>(),
+            samplePadConnectorIds = new List<long>();
         int groupSyncTicks;
-        bool menuToggle;
-        bool menuIsLocked;
-        bool menuSeatHold;
+        bool menuToggle,
+            menuIsLocked,
+            menuSeatHold;
         int seatHoldKeys;
         string textModeEcho;
 
         double planetRadius = 0;
         bool haveFall;
-        double fallAlt;
-        double fallDecel;
+        double fallAlt,
+            fallDecel;
 
         SystemBools sb;
 
@@ -503,11 +503,11 @@ namespace IngameScript
             else gc.ResetThrusters(gc.BreakingThrusters);
         }
 
-        double TickCounter;
-        double MaxRuntime;
-        double MaxInstruction;
-        double RunTimeSum;
-        double InstructionSum;
+        double TickCounter,
+            MaxRuntime,
+            MaxInstruction,
+            RunTimeSum,
+            InstructionSum;
         int SumCounter;
         string maxTask;
 
@@ -1143,14 +1143,14 @@ namespace IngameScript
             }
         }
 
-        const double ClearanceLiftRate = 8;
-        const double RayLookCap = 2000;
-        const double RayMinCast = 20;
-        int lastRayTick = -10;
-        int rayCacheTick = -1;
-        bool rayDidScan;
-        bool rayHitClose;
-        bool rayBlocksLevel;
+        const double ClearanceLiftRate = 8,
+            RayLookCap = 2000,
+            RayMinCast = 20;
+        int lastRayTick = -10,
+            rayCacheTick = -1;
+        bool rayDidScan,
+            rayHitClose,
+            rayBlocksLevel;
         int lastDownTick = -10;
         bool downHave;
         Vector3D downPoint;
@@ -1276,9 +1276,9 @@ namespace IngameScript
         }
 
         bool climbBoost;
-        int climbDropStreak;
-        int climbRiseStreak;
-        int climbSampleTick = -1;
+        int climbDropStreak,
+            climbRiseStreak,
+            climbSampleTick = -1;
         bool climbReleasedThisTick;
 
         private void Climb(GridContext gc, double CruiseSpeed)
@@ -1468,13 +1468,13 @@ namespace IngameScript
 
         double currentOverride = 0.0;   // 0..1 forward thrust command
         double currentBrake = 0.0;      // 0..1 braking command
-        double integral = 0.0;
-        double lastError = 0.0;
+        double integral = 0.0,
+            lastError = 0.0;
 
         // tuning
-        const double Kp = 0.4;
-        const double Ki = 0.03;
-        const double Kd = 0.5;
+        const double Kp = 0.4,
+            Ki = 0.03,
+            Kd = 0.5;
 
         const double SPEED_TOLERANCE = 0.25;   // deadzone while cruising
         double OVERRIDE_STEP = 0.01;                  // max absolute change per tick (smoothness)
@@ -1574,14 +1574,14 @@ namespace IngameScript
             inputLock = 0;
         }
 
-        const int HoldW = 1;
-        const int HoldA = 2;
-        const int HoldS = 4;
-        const int HoldD = 8;
-        const int HoldQ = 16;
-        const int HoldE = 32;
-        const int HoldC = 64;
-        const int HoldSpace = 128;
+        const int HoldW = 1,
+            HoldA = 2,
+            HoldS = 4,
+            HoldD = 8,
+            HoldQ = 16,
+            HoldE = 32,
+            HoldC = 64,
+            HoldSpace = 128;
 
         void HoldMenuSeat()
         {
@@ -1705,8 +1705,8 @@ namespace IngameScript
             return VectorAlignedOverride(gc, shipUp, checkSpeed, Vector3D.Normalize(pc.NaturalGravity));
         }
 
-        double PREV_RATE = 0.5;
-        double previousRate;
+        double PREV_RATE = 0.5,
+            previousRate;
 
         bool ReachedGps(GridContext gc, Command command, double reach)
         {

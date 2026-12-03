@@ -43,44 +43,44 @@ namespace IngameScript
     {
         public int SelectedRow = 1;
         public bool IsDefaultScreen;
-        readonly GpsMenu gpsMenu = new GpsMenu();
+        GpsMenu gpsMenu = new GpsMenu();
         MenuView view = MenuView.Home;
-        bool spaceWasDown;
-        bool spaceEdge;
-        bool cWasDown;
-        bool cEdge;
-        bool qWasDown;
-        bool qEdge;
-        bool eWasDown;
-        bool eEdge;
+        bool spaceWasDown,
+            spaceEdge,
+            cWasDown,
+            cEdge,
+            qWasDown,
+            qEdge,
+            eWasDown,
+            eEdge;
 
         public const string BackLabel = "Back (C)";
 
-        const int ToggleValueRows = 9;
-        const int NumberValueRows = 5;
-        const int ColorValueRows = 5;
-        const int DockKindRows = 4;
+        const int ToggleValueRows = 9,
+            NumberValueRows = 5,
+            ColorValueRows = 5,
+            DockKindRows = 4;
         DockBlockKind dockKind = DockBlockKind.TriggerGears;
         int dockKindRow = 1;
-        readonly List<IMyTerminalBlock> shownBlocks = new List<IMyTerminalBlock>();
-        readonly List<IMyLandingGear> gearScan = new List<IMyLandingGear>();
-        readonly List<IMyShipConnector> connectorScan = new List<IMyShipConnector>();
-        readonly List<IMyLandingGear> gearGroup = new List<IMyLandingGear>();
-        readonly List<IMyShipConnector> connectorGroup = new List<IMyShipConnector>();
-        readonly List<IMyTerminalBlock> providerScan = new List<IMyTerminalBlock>();
-        readonly List<IMyTerminalBlock> surfaceBlocks = new List<IMyTerminalBlock>();
-        readonly List<int> surfaceIndexes = new List<int>();
-        readonly List<IMyTerminalBlock> tagScan = new List<IMyTerminalBlock>();
+        List<IMyTerminalBlock> shownBlocks = new List<IMyTerminalBlock>();
+        List<IMyLandingGear> gearScan = new List<IMyLandingGear>();
+        List<IMyShipConnector> connectorScan = new List<IMyShipConnector>();
+        List<IMyLandingGear> gearGroup = new List<IMyLandingGear>();
+        List<IMyShipConnector> connectorGroup = new List<IMyShipConnector>();
+        List<IMyTerminalBlock> providerScan = new List<IMyTerminalBlock>(),
+            surfaceBlocks = new List<IMyTerminalBlock>();
+        List<int> surfaceIndexes = new List<int>();
+        List<IMyTerminalBlock> tagScan = new List<IMyTerminalBlock>();
         ScreenSlot screenSlot = ScreenSlot.Lcd1;
         int screenSlotRow = 1;
         IMyTextSurface markedSurface;
         long markedBlockId;
         int markedIndex = -1;
-        Color draftLcdBg;
-        Color draftLcdFg;
-        Color draftPlate;
-        Color draftBar;
-        Color draftText;
+        Color draftLcdBg,
+            draftLcdFg,
+            draftPlate,
+            draftBar,
+            draftText;
         int colorRow = 1;
 
         public void ShowHome()

@@ -14,50 +14,54 @@ namespace IngameScript.Physics
         GridContext gc;
         SpeedTimeTracker stt;
 
-        double timeSinceLastRun = 0.00001;
-        double threshold = 0.1;
+        double timeSinceLastRun = 0.00001,
+            threshold = 0.1;
 
         MatrixD worldMatrix = new MatrixD();
         MyShipMass mass = new MyShipMass();
 
-        Vector3D naturalGravity = new Vector3D();
-        Vector3D velocity = new Vector3D();
-        Vector3D accel = new Vector3D();
-        Vector3D desiredUpVector = new Vector3D();
-        Vector3D planetCenter = new Vector3D();
+        Vector3D naturalGravity = new Vector3D(),
+            velocity = new Vector3D(),
+            accel = new Vector3D(),
+            desiredUpVector = new Vector3D(),
+            planetCenter = new Vector3D();
 
         H2Totals h2Cache = new H2Totals();
         BatTotals batCache = new BatTotals();
 
-        double groundLevel;
-        double seaLevel;
-        double gravity;
-        double climbRate;
-        double stopYDist;
-        double stopZDist;
-        double maxYDecel;
-        double maxZDecel;
-        double timeToImpact;
-        double timeToStopY;
-        double timeToStopZ;
-        double timeToDistanceSmoothed;
-        double forwardVelocity;
-        double rightVelocity;
-        double upVelocity;
-        double netDecel;
-        double distanceToGPS;
+        double groundLevel,
+            seaLevel,
+            gravity,
+            climbRate,
+            stopYDist,
+            stopZDist,
+            maxYDecel,
+            maxZDecel,
+            timeToImpact,
+            timeToStopY,
+            timeToStopZ,
+            timeToDistanceSmoothed,
+            forwardVelocity,
+            rightVelocity,
+            upVelocity,
+            netDecel,
+            distanceToGPS;
 
         double peakGravity = double.NaN;
 
-        bool isGpsOnPlanet;
-        bool isStopped;
+        bool isGpsOnPlanet,
+            isStopped;
 
         Vector3D prevVelocity = new Vector3D();
-        double smoothedSpeed = 0;
-        double prevH2Fill = 0;
+        double smoothedSpeed = 0,
+            prevH2Fill = 0;
 
-        public struct H2Totals { public double Capacity; public double Filled; public double Percent; public string Time; public double Rate; }
-        public struct BatTotals { public double Capacity; public double Filled; public double Percent; public string Time; public double Rate; }
+        public struct H2Totals { public double Capacity,
+    Filled,
+    Percent; public string Time; public double Rate; }
+        public struct BatTotals { public double Capacity,
+    Filled,
+    Percent; public string Time; public double Rate; }
 
         const double ALPHA = 0.2;
 

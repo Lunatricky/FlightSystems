@@ -10,7 +10,7 @@ namespace IngameScript
 {
     class Lcd1Display
     {
-        static readonly StringBuilder stateLine = new StringBuilder();
+        static StringBuilder stateLine = new StringBuilder();
 
         public static void Fill(
             Sprites spt,
