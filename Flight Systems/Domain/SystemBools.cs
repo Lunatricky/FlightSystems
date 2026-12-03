@@ -9,7 +9,6 @@ namespace IngameScript.Domain
         public bool CNavToggle;
         public bool LandToggle;
         public bool GpsToggle;
-        public bool GpsMenuToggle;
         public bool LastCheckIsOnNatGrav;
         public bool StopCruiseWhenOutOfGrav;
 

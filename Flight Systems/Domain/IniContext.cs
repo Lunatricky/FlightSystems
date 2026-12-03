@@ -37,10 +37,6 @@ namespace IngameScript.Domain
         int savedX;
         int savedY;
         int savedZ;
-        string warnA;
-        string warnB;
-        string warnEcho;
-        int warnCount;
 
         bool iniChanged;
         bool badCustomData;

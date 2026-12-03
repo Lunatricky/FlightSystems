@@ -145,8 +145,6 @@ namespace IngameScript.Physics
             prevVelocity = Velocity;
             prevH2Fill = H2Cache.Filled;
         }
-
-        public Vector3D PrevVelocity => prevVelocity;
         MatrixD WorldMatrix => worldMatrix;
         public MyShipMass Mass => mass;
         public Vector3D NaturalGravity => naturalGravity;

@@ -108,11 +108,6 @@ namespace IngameScript
             Put(s, null, null, b, ic.SpriteFontColor);
         }
 
-        public void AddF(string s, Color f)
-        {
-            Put(s, null, null, ic.SpriteBackgroundColor, f);
-        }
-
         public void Add(string s, Color b, Color f)
         {
             Put(s, null, null, b, f);

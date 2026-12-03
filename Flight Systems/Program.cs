@@ -2282,40 +2282,6 @@ namespace IngameScript
             return gc != null && gc.Me != null && gc.Me.CubeGrid != null && !gc.Me.CubeGrid.Closed && gc.Me.CubeGrid.IsStatic;
         }
 
-        static void RetagExactLine(IMyTerminalBlock block, string previous, string current)
-        {
-            if (block == null || block.Closed || string.IsNullOrEmpty(previous) || previous == current)
-                return;
-            string data = block.CustomData ?? "";
-            if (!StaticConnectorStamp.HasExactLine(data, previous))
-                return;
-            RemoveExactLine(block, previous);
-            if (!string.IsNullOrEmpty(current))
-                AppendExactLine(block, current);
-        }
-
-        static void AppendExactLine(IMyTerminalBlock block, string line)
-        {
-            string data = block.CustomData ?? "";
-            if (StaticConnectorStamp.HasExactLine(data, line))
-                return;
-            block.CustomData = StaticConnectorStamp.AppendExactLine(data, line);
-        }
-
-        static void RemoveExactLine(IMyTerminalBlock block, string line)
-        {
-            if (string.IsNullOrEmpty(line))
-                return;
-            string data = block.CustomData ?? "";
-            if (!StaticConnectorStamp.HasExactLine(data, line))
-                return;
-            string stripped = data;
-            while (StaticConnectorStamp.HasExactLine(stripped, line))
-                stripped = StaticConnectorStamp.RemoveExactLine(stripped, line);
-            if (stripped != data)
-                block.CustomData = stripped;
-        }
-
         bool GearIgnored(IMyLandingGear gear)
         {
             string tag = ic.IgnoreTag;

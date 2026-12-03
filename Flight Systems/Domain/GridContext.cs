@@ -367,8 +367,6 @@ namespace IngameScript.Domain
             }
         }
 
-        public bool CockpitIniChanged => cockpitIniChanged;
-
         public bool SyncTaggedCockpitIni()
         {
             cockpitIniChanged = false;
@@ -866,8 +864,6 @@ namespace IngameScript.Domain
         public List<IMyTextSurface> Lcds1 => lcds1;
         public List<IMyTextSurface> Lcds2 => lcds2;
         public List<IMyTextSurface> LcdsMenu => lcdsMenu;
-
-        public List<IMyTextSurface> Surfaces => surfaces;
         public StringBuilder ErrorMessage => errorMessage;
 
         public void GetSameConstructBlocks<T>(List<T> list, string __ignoreTag = "") where T : class, IMyTerminalBlock
@@ -913,11 +909,7 @@ namespace IngameScript.Domain
 
             isDockMode = !enabled;
         }
-
-        public void KillThrusters() => KillThrusters(thrusters);
         public void KillThrusters(List<IMyThrust> thrusters) => thrusters.ForEach(b => b.Enabled = false);
-
-        public void ResetThrusters() => ResetThrusters(thrusters);
         public void ResetThrusters(List<IMyThrust> thrusters)
         {
             for (int i = 0; i < thrusters.Count; i++)
@@ -970,8 +962,6 @@ namespace IngameScript.Domain
                 battery.ChargeMode = ChargeMode.Auto;
             }
         }
-
-        public void CleanSurfaces() => CleanSurfaces(surfaces);
         public void CleanSurfaces(List<IMyTextSurface> lcds)
         {
             if (PaintAsText)

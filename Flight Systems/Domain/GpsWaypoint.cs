@@ -12,15 +12,5 @@ namespace IngameScript.Domain
         {
             Name = "";
         }
-
-        public GpsWaypoint Copy()
-        {
-            return new GpsWaypoint
-            {
-                Name = Name,
-                Position = Position,
-                Key = Key
-            };
-        }
     }
 }

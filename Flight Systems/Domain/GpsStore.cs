@@ -21,11 +21,6 @@ namespace IngameScript.Domain
             return items[index];
         }
 
-        public void Clear()
-        {
-            items.Clear();
-        }
-
         public void LoadText(string text)
         {
             items.Clear();
