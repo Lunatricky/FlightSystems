@@ -1,10 +1,12 @@
 ﻿using IngameScript.Enums;
 using Sandbox.ModAPI.Ingame;
+using Sandbox.ModAPI.Interfaces;
 using SpaceEngineers.Game.ModAPI.Ingame;
 using System;
 using System.Collections.Generic;
 using System.Text;
 using VRage.Game;
+using VRage.Game.ModAPI.Ingame.Utilities;
 using VRage.Game.GUI.TextPanel;
 using VRageMath;
 
@@ -125,8 +127,8 @@ namespace IngameScript.Domain
                 if (IsBlockType<IMyRemoteControl>(block) != null)
                 {
                     var remote = (IMyRemoteControl)block;
-                    remote.ControlThrusters = true;
-                    remote.IsMainCockpit = false;
+                    remote.SetValueBool("ControlThrusters", true);
+                    remote.SetValueBool("MainCockpit", false);
                     var remoteName = remote.CustomName;
                     if (Controller == null && remoteName != null && remoteName.IndexOf(ic.ControllerTag, Hlp.OC) >= 0)
                         Controller = remote;
@@ -137,8 +139,8 @@ namespace IngameScript.Domain
                     var cockpit = (IMyCockpit)block;
                     if (cockpit.CanControlShip)
                     {
-                        cockpit.ControlThrusters = true;
-                        cockpit.IsMainCockpit = false;
+                        cockpit.SetValueBool("ControlThrusters", true);
+                        cockpit.SetValueBool("MainCockpit", false);
                         Cockpits.Add(cockpit);
                         Controllers.Add(cockpit);
                     }
@@ -442,6 +444,38 @@ namespace IngameScript.Domain
             CleanSurfaces(Lcds2);
             CleanSurfaces(lcdsMenu);
             return this;
+        }
+
+        // Menu on the occupied seat only. Reads [Flight Systems] LCDMenu if present; does not write Custom Data.
+        // Falls back to surface 0. Replaces lcdsMenu for this menu session (ReloadLCDs restores tags / PB screen).
+        public bool BindOccupiedMenuSeat(IMyShipController seat)
+        {
+            lcdsMenu.Clear();
+            if (seat == null)
+            {
+                lcdsMenu.Add(Me.GetSurface(0));
+                return false;
+            }
+            var sp = seat as IMyTextSurfaceProvider;
+            if (sp == null || sp.SurfaceCount <= 0)
+            {
+                lcdsMenu.Add(Me.GetSurface(0));
+                return false;
+            }
+            int slot = 0;
+            var ini = new MyIni();
+            if (ini.TryParse(seat.CustomData ?? ""))
+            {
+                string v = ini.Get(CockpitSpriteIni.Section, CockpitSpriteIni.LCDMENU).ToString("").Trim();
+                int n;
+                if (v != "" && int.TryParse(v, out n) && n >= 0 && n < sp.SurfaceCount)
+                    slot = n;
+            }
+            AddSurface(sp, slot, lcdsMenu, true);
+            if (lcdsMenu.Count == 0)
+                lcdsMenu.Add(sp.GetSurface(slot));
+            CleanSurfaces(lcdsMenu);
+            return lcdsMenu.Count > 0;
         }
 
         public void WriteCockpitSlot(IMyCockpit cockpit, string key, int index)
