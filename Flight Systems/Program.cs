@@ -99,6 +99,7 @@ namespace IngameScript
 
         public void Main(string argument)
         {
+            argument = argument.Trim().ToLowerInvariant();
             Sprites.NoteSpriteTick();
 
             // Stop at 121 so a long idle cannot wrap the gap back into the 120-tick window.
@@ -111,7 +112,7 @@ namespace IngameScript
                 {
                     if (argument.Contains(param))
                     {
-                        var parts = argument.Trim().Split(
+                        var parts = argument.Split(
                             new[] { ':' },
                             StringSplitOptions.RemoveEmptyEntries
                         );
@@ -147,38 +148,47 @@ namespace IngameScript
                     }
                 }
 
-                var dockArg = argument.Trim().ToLowerInvariant();
-                if (dockArg == "dock" || dockArg == "dock confirm" || dockArg == "dock cancel")
+                if (argument == "dock" || argument == "dock confirm" || argument == "dock cancel")
                 {
-                    if (dockArg == "dock")
+                    if (argument == "dock")
                         OnDock();
-                    else if (dockArg == "dock confirm")
+                    else if (argument == "dock confirm")
                         OnDockConfirm();
                     else
                         CancelDockWarning();
                 }
-                else if (dockArg == "text")
+                else if (argument == "text")
                 {
                     ic.TextPanels = !ic.TextPanels;
                     textModeEcho = ic.TextPanels ? "Text" : "Sprites";
                     Echo(textModeEcho);
                 }
-                else if (argument.ToLowerInvariant() == "menu" && (gc.Cockpits.Count > 1 || isDocked))
+                else if (argument == "fs menu") // toolbar: FS menu (Main lowercases the argument)
                 {
-                    menuToggle = !menuToggle;
-
-                    if (menuToggle)
+                    if (!menuToggle)
                     {
-                        menuSeatHold = false;
-                        menuHud.ShowHome();
-                        if (PlayerInCockpit())
+                        // Like TargetControl: menu only from an occupied seat; show on that seat's screen.
+                        // [Flight Systems] LCDMenu on the seat picks the surface when set; nothing is written.
+                        if (!PlayerInSeat())
+                        {
+                            Echo("FS menu: sit in a cockpit or seat");
+                        }
+                        else
+                        {
+                            menuToggle = true;
+                            menuSeatHold = false;
+                            menuHud.ShowHome();
+                            gc.BindOccupiedMenuSeat(OccupiedSeat());
                             HoldMenuSeat();
+                        }
                     }
                     else
                     {
+                        menuToggle = false;
                         menuHud.ReleaseScreenMarker();
                         menuSeatHold = false;
                         pi.ResetControllers(gc.Controllers);
+                        gc.ReloadLCDs();
                     }
                 }
                 else if (!DroppedArg(argument))
@@ -428,6 +438,8 @@ namespace IngameScript
             if (gc.SyncTaggedCockpitIni())
             {
                 gc.ReloadLCDs();
+                if (menuToggle)
+                    gc.BindOccupiedMenuSeat(OccupiedSeat());
                 RedrawSpriteLcds();
                 return true;
             }
@@ -808,6 +820,20 @@ namespace IngameScript
             }
         }
 
+
+        IMyShipController OccupiedSeat()
+        {
+            for (int i = 0; i < gc.Controllers.Count; i++)
+            {
+                var seat = gc.Controllers[i];
+                if (!Hlp.D(seat) && seat.IsUnderControl)
+                    return seat;
+            }
+            return null;
+        }
+
+        bool PlayerInSeat() { return OccupiedSeat() != null; }
+
         bool PlayerInCockpit()
         {
             for (int i = 0; i < gc.Cockpits.Count; i++)
@@ -821,13 +847,14 @@ namespace IngameScript
 
         void CloseMenuIfSeatEmpty()
         {
-            if (!menuToggle || PlayerInCockpit())
+            if (!menuToggle || PlayerInSeat())
                 return;
             menuHud.ReleaseScreenMarker();
             menuToggle = false;
             menuSeatHold = false;
             seatHoldKeys = 0;
             pi.ResetControllers(gc.Controllers);
+            gc.ReloadLCDs();
         }
 
         bool CockpitOccupied()
@@ -1409,6 +1436,8 @@ namespace IngameScript
             gc.ReloadLCDs()
                 .ReloadH2Tanks()
                 .ReloadBatteries();
+            if (menuToggle)
+                gc.BindOccupiedMenuSeat(OccupiedSeat());
 
             if (gc.ErrorMessage.Length > 0)
             {
@@ -1541,7 +1570,7 @@ namespace IngameScript
 
         void HoldMenuSeat()
         {
-            if (!PlayerInCockpit())
+            if (!PlayerInSeat())
                 return;
             pi.HoldSeat(gc.Controllers);
         }
@@ -1550,6 +1579,7 @@ namespace IngameScript
         {
             menuHud.ReleaseScreenMarker();
             menuToggle = false;
+            gc.ReloadLCDs();
             BeginSeatHold();
         }
 
@@ -1557,6 +1587,7 @@ namespace IngameScript
         {
             menuHud.ReleaseScreenMarker();
             menuToggle = false;
+            gc.ReloadLCDs();
             BeginSeatHold();
         }
 
