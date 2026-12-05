@@ -1388,7 +1388,7 @@ namespace IngameScript
             if (slot == ScreenSlot.Lcd2)
                 return CockpitSpriteIni.LCD2;
             if (slot == ScreenSlot.Menu)
-                return CockpitSpriteIni.LCDMENU;
+                return CockpitSpriteIni.MENU;
             return CockpitSpriteIni.LCD1;
         }
 

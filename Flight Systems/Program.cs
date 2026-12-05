@@ -92,6 +92,11 @@ namespace IngameScript
             hudStack2 = new Sprites(ic);
             menuStack = new Sprites(ic);
 
+            gc.Snaps = new SurfaceSnap();
+            gc.Snaps.Load(Storage);
+            gc.ReleaseBorrowed();
+            SaveSnaps();
+
             CheckIni();
 
             if (gc.LcdsMenu.Count > 0) menuHud.FlightSystemIdle(ic, gc, sb);
@@ -167,7 +172,7 @@ namespace IngameScript
                 {
                     if (!menuToggle)
                     {
-                        // Occupied seat only; [Flight Systems] LCDMenu on the seat picks the surface; nothing is written.
+                        // Occupied seat only. A missing [Flight Systems] Menu key is written as -1 (auto).
                         // Original gate: another cockpit (or docked) so a spare can stay MainCockpit for scripts/dampeners.
                         if (!PlayerInSeat())
                         {
@@ -182,7 +187,9 @@ namespace IngameScript
                             menuToggle = true;
                             menuSeatHold = false;
                             menuHud.ShowHome();
+                            CockpitSpriteIni.EnsureMenuAuto(OccupiedSeat());
                             gc.BindOccupiedMenuSeat(OccupiedSeat());
+                            SaveSnaps();
                             HoldMenuSeat();
                         }
                     }
@@ -192,6 +199,8 @@ namespace IngameScript
                         menuHud.ReleaseScreenMarker();
                         menuSeatHold = false;
                         pi.ResetControllers(gc.Controllers);
+                        gc.ReleaseBorrowed();
+                        SaveSnaps();
                         gc.ReloadLCDs();
                     }
                 }
@@ -443,7 +452,10 @@ namespace IngameScript
             {
                 gc.ReloadLCDs();
                 if (menuToggle)
+                {
                     gc.BindOccupiedMenuSeat(OccupiedSeat());
+                    SaveSnaps();
+                }
                 RedrawSpriteLcds();
                 return true;
             }
@@ -858,6 +870,8 @@ namespace IngameScript
             menuSeatHold = false;
             seatHoldKeys = 0;
             pi.ResetControllers(gc.Controllers);
+            gc.ReleaseBorrowed();
+            SaveSnaps();
             gc.ReloadLCDs();
         }
 
@@ -1441,7 +1455,10 @@ namespace IngameScript
                 .ReloadH2Tanks()
                 .ReloadBatteries();
             if (menuToggle)
+            {
                 gc.BindOccupiedMenuSeat(OccupiedSeat());
+                SaveSnaps();
+            }
 
             if (gc.ErrorMessage.Length > 0)
             {
@@ -1583,6 +1600,8 @@ namespace IngameScript
         {
             menuHud.ReleaseScreenMarker();
             menuToggle = false;
+            gc.ReleaseBorrowed();
+            SaveSnaps();
             gc.ReloadLCDs();
             BeginSeatHold();
         }
@@ -1591,8 +1610,16 @@ namespace IngameScript
         {
             menuHud.ReleaseScreenMarker();
             menuToggle = false;
+            gc.ReleaseBorrowed();
+            SaveSnaps();
             gc.ReloadLCDs();
             BeginSeatHold();
+        }
+
+        void SaveSnaps()
+        {
+            if (gc.Snaps != null)
+                Storage = gc.Snaps.Save();
         }
 
         // Every key that is down at the close keeps the spare cockpit main. A key pressed later does not.

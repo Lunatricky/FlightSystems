@@ -30,6 +30,7 @@ namespace IngameScript.Domain
 
         Dictionary<long, CockpitSpriteIni> cockpitSpriteInis = new Dictionary<long, CockpitSpriteIni>();
         bool cockpitIniChanged;
+        public SurfaceSnap Snaps;
 
         StringBuilder errorMessage;
 
@@ -446,36 +447,55 @@ namespace IngameScript.Domain
             return this;
         }
 
-        // Menu on the occupied seat only. Reads [Flight Systems] LCDMenu if present; does not write Custom Data.
-        // Falls back to surface 0. Replaces lcdsMenu for this menu session (ReloadLCDs restores tags / PB screen).
+        // Menu on the occupied seat only. Menu=: missing key = -1 auto (surface 0 while open),
+        // n = that surface while open, empty = never on this seat. Replaces lcdsMenu for this
+        // session when the seat is used (ReloadLCDs restores tags / PB screen).
         public bool BindOccupiedMenuSeat(IMyShipController seat)
         {
-            lcdsMenu.Clear();
-            if (seat == null)
-            {
-                lcdsMenu.Add(Me.GetSurface(0));
-                return false;
-            }
             var sp = seat as IMyTextSurfaceProvider;
-            if (sp == null || sp.SurfaceCount <= 0)
+            if (seat == null || sp == null || sp.SurfaceCount <= 0)
             {
-                lcdsMenu.Add(Me.GetSurface(0));
+                ReleaseBorrowed();
+                if (lcdsMenu.Count == 0)
+                    lcdsMenu.Add(Me.GetSurface(0));
                 return false;
             }
-            int slot = 0;
-            var ini = new MyIni();
-            if (ini.TryParse(seat.CustomData ?? ""))
+
+            int menuVal = CockpitSpriteIni.ReadMenuSlot(seat.CustomData ?? "", sp.SurfaceCount);
+            if (menuVal == -2)
             {
-                string v = ini.Get(CockpitSpriteIni.Section, CockpitSpriteIni.LCDMENU).ToString("").Trim();
-                int n;
-                if (v != "" && int.TryParse(v, out n) && n >= 0 && n < sp.SurfaceCount)
-                    slot = n;
+                ReleaseBorrowed();
+                if (lcdsMenu.Count == 0)
+                    lcdsMenu.Add(Me.GetSurface(0));
+                CleanSurfaces(lcdsMenu);
+                return lcdsMenu.Count > 0;
             }
+
+            int slot = menuVal == -1 ? 0 : menuVal;
+            var surface = (slot >= 0 && slot < sp.SurfaceCount) ? sp.GetSurface(slot) : null;
+            if (surface == null)
+            {
+                ReleaseBorrowed();
+                if (lcdsMenu.Count == 0)
+                    lcdsMenu.Add(Me.GetSurface(0));
+                return false;
+            }
+
+            if (Snaps != null)
+                Snaps.Borrow(seat.EntityId, slot, surface, GridTS);
+
+            lcdsMenu.Clear();
             AddSurface(sp, slot, lcdsMenu, true);
             if (lcdsMenu.Count == 0)
-                lcdsMenu.Add(sp.GetSurface(slot));
+                lcdsMenu.Add(surface);
             CleanSurfaces(lcdsMenu);
             return lcdsMenu.Count > 0;
+        }
+
+        public void ReleaseBorrowed()
+        {
+            if (Snaps != null)
+                Snaps.ReleaseAll(GridTS);
         }
 
         public void WriteCockpitSlot(IMyCockpit cockpit, string key, int index)
