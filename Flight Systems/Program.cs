@@ -167,11 +167,15 @@ namespace IngameScript
                 {
                     if (!menuToggle)
                     {
-                        // Like TargetControl: menu only from an occupied seat; show on that seat's screen.
-                        // [Flight Systems] LCDMenu on the seat picks the surface when set; nothing is written.
+                        // Occupied seat only; [Flight Systems] LCDMenu on the seat picks the surface; nothing is written.
+                        // Original gate: another cockpit (or docked) so a spare can stay MainCockpit for scripts/dampeners.
                         if (!PlayerInSeat())
                         {
                             Echo("FS menu: sit in a cockpit or seat");
+                        }
+                        else if (!(gc.Cockpits.Count > 1 || isDocked))
+                        {
+                            Echo("FS menu: need another cockpit (or dock) so scripts keep ship control");
                         }
                         else
                         {

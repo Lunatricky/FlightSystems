@@ -36,19 +36,17 @@ namespace IngameScript.Utils
         static void SetWheels(IMyShipController c, bool on) { c.SetValueBool("ControlWheels", on); }
         static void SetMain(IMyShipController c, bool on) { c.SetValueBool("MainCockpit", on); }
 
-        // The empty seats become main so the occupied seat cannot fly. Call this only while that hold is on.
+        // Every empty controller becomes main so scripts (GPS/cnav/dampeners) keep flying the ship while
+        // the occupied seat only drives the menu. Call this only while that hold is on.
         public void HoldSeat(List<IMyShipController> controllers)
         {
-            IMyShipController spare = null;
             foreach (var block in controllers)
             {
                 if (block.IsUnderControl)
                     this.controller = block;
-                else if (spare == null && block.CanControlShip)
-                    spare = block;
+                else
+                    SetMain(block, true);
             }
-            if (spare != null)
-                SetMain(spare, true);
             PrepareController();
         }
 
