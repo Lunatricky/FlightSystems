@@ -86,6 +86,7 @@ namespace IngameScript
             sb = new SystemBools();
             stt = new SpeedTimeTracker();
             pi = new PlayerInput(gc.Controllers);
+            LoadMenuGyroHold();
             command = new Command();
             menuHud = new MenuScreens();
             hudStack1 = new Sprites(ic);
@@ -95,6 +96,29 @@ namespace IngameScript
             CheckIni();
 
             if (gc.LcdsMenu.Count > 0) menuHud.FlightSystemIdle(ic, gc, sb);
+        }
+
+        void Save()
+        {
+            PersistMenuGyroHold();
+        }
+
+        void PersistMenuGyroHold()
+        {
+            var sb = new System.Text.StringBuilder();
+            pi.AppendGyroStorage(sb);
+            Storage = sb.ToString();
+        }
+
+        void LoadMenuGyroHold()
+        {
+            foreach (var line in (Storage ?? "").Replace("\r", "").Split('\n'))
+                pi.LoadGyroLine(line);
+            if (pi.GyrosHeld)
+            {
+                pi.UnlockGyros(GridTerminalSystem);
+                PersistMenuGyroHold();
+            }
         }
 
         public void Main(string argument)
@@ -188,6 +212,7 @@ namespace IngameScript
                         menuHud.ReleaseScreenMarker();
                         menuSeatHold = false;
                         pi.ResetControllers(gc.Controllers);
+                        if (pi.GyrosHeld) { pi.UnlockGyros(GridTerminalSystem); PersistMenuGyroHold(); }
                         gc.ReloadLCDs();
                     }
                 }
@@ -205,6 +230,12 @@ namespace IngameScript
             }
 
             ReleaseMenuSeatHold();
+
+            if (!menuToggle && !menuSeatHold && pi.GyrosHeld)
+            {
+                pi.UnlockGyros(GridTerminalSystem);
+                PersistMenuGyroHold();
+            }
 
             if (dockWarning)
             {
@@ -739,6 +770,7 @@ namespace IngameScript
                 return;
             }
             pi.ResetControllers(gc.Controllers);
+            if (pi.GyrosHeld) { pi.UnlockGyros(GridTerminalSystem); PersistMenuGyroHold(); }
         }
 
         void ManualEnterDock()
@@ -854,6 +886,7 @@ namespace IngameScript
             menuSeatHold = false;
             seatHoldKeys = 0;
             pi.ResetControllers(gc.Controllers);
+            if (pi.GyrosHeld) { pi.UnlockGyros(GridTerminalSystem); PersistMenuGyroHold(); }
             gc.ReloadLCDs();
         }
 
@@ -1573,6 +1606,19 @@ namespace IngameScript
             if (!PlayerInSeat())
                 return;
             pi.HoldSeat(gc.Controllers);
+            // Gyro hold only while Idle. Cruise/land/GPS already drive GyroOverride; do not fight them.
+            if (command.State == MainState.Idle)
+            {
+                bool was = pi.GyrosHeld;
+                pi.LockGyros(gc.Gyros);
+                if (pi.GyrosHeld && !was)
+                    PersistMenuGyroHold();
+            }
+            else if (pi.GyrosHeld)
+            {
+                pi.UnlockGyros(GridTerminalSystem);
+                PersistMenuGyroHold();
+            }
         }
 
         void CloseMenuFromC()
@@ -1606,6 +1652,7 @@ namespace IngameScript
             menuSeatHold = false;
             seatHoldKeys = 0;
             pi.ResetControllers(gc.Controllers);
+            if (pi.GyrosHeld) { pi.UnlockGyros(GridTerminalSystem); PersistMenuGyroHold(); }
         }
 
         void ReleaseMenuSeatHold()
@@ -1621,6 +1668,7 @@ namespace IngameScript
             menuSeatHold = false;
             seatHoldKeys = 0;
             pi.ResetControllers(gc.Controllers);
+            if (pi.GyrosHeld) { pi.UnlockGyros(GridTerminalSystem); PersistMenuGyroHold(); }
         }
 
         int ReadHeldKeys()
