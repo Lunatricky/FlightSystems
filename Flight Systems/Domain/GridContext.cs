@@ -31,8 +31,6 @@ namespace IngameScript.Domain
 
         readonly StringBuilder errorMessage;
 
-        double centerGridHeight;
-        double bottomGridHeight;
         double gridHeight;
         double gridLength;
 
@@ -71,6 +69,13 @@ namespace IngameScript.Domain
         List<IMyTextSurface> lcds1 = new List<IMyTextSurface>();
         List<IMyTextSurface> lcds2 = new List<IMyTextSurface>();
         List<IMyTextSurface> lcdsMenu = new List<IMyTextSurface>();
+        IniContext screenIni;
+        bool sawMenuColor;
+        bool sawLcd1Color;
+        Color menuFont;
+        Color menuBack;
+        Color lcd1Font;
+        Color lcd1Back;
 
         List<IMyTextSurface> surfaces = new List<IMyTextSurface>();
 
@@ -88,6 +93,7 @@ namespace IngameScript.Domain
 
         public void Setup(IniContext ic)
         {
+            screenIni = ic;
             List<IMyTerminalBlock> blocks = new List<IMyTerminalBlock>();
 
             Controllers.Clear();
@@ -121,7 +127,8 @@ namespace IngameScript.Domain
                     IMyRemoteControl remote = (IMyRemoteControl)block;
                     remote.ControlThrusters = true;
                     remote.IsMainCockpit = false;
-                    if (Controller == null && remote.CustomName.Contains(ic.ControllerTag.ToLower()))
+                    string remoteName = remote.CustomName;
+                    if (Controller == null && remoteName != null && remoteName.IndexOf(ic.ControllerTag, StringComparison.OrdinalIgnoreCase) >= 0)
                         Controller = remote;
                     Controllers.Add(remote);
                 }
@@ -138,16 +145,17 @@ namespace IngameScript.Domain
                 }
                 else if (IsBlockType<IMyThrust>(block) != null)
                 {
+                    if (block.CubeGrid != Me.CubeGrid) continue;
                     Add(Thrusters, block); 
                     
                     string subtypeName = block.BlockDefinition.SubtypeName.ToLower();
-
                     if (subtypeName.Contains("ion")) Add(ionThrusters, block);
                     else if (subtypeName.Contains("atmo")) Add(atmoThrusters, block);
                     else if (subtypeName.Contains("hydro")) Add(hydroThrusters, block);
                 }
                 else if (IsBlockType<IMyGyro>(block) != null)
                 {
+                    if (block.CubeGrid != Me.CubeGrid) continue;
                     Add(Gyros, block);
                 }
                 else if (IsBlockType<IMyLandingGear>(block) != null)
@@ -280,8 +288,8 @@ namespace IngameScript.Domain
         {
             ErrorMessage.AppendLine("===============================");
             ErrorMessage.AppendLine("No Remote Control block found!");
-            ErrorMessage.AppendLine("Place a RC on the grid facing forward.");
-            ErrorMessage.AppendLine("Or name a RC with Reference in it's name, facing forward, in case you need RCs in different directions.");
+            ErrorMessage.AppendLine("Place a RC on the grid facing forward, or name a RC with Reference in it's name,");
+            ErrorMessage.AppendLine("facing forward, in case you need RCs in different directions.");
             ErrorMessage.AppendLine("===============================");
         }
 
@@ -305,19 +313,10 @@ namespace IngameScript.Domain
 
         void ReloadGridHeight()
         {
-            Vector3D gravityDir = Vector3D.Normalize(Controller.GetNaturalGravity());
-
-            Vector3D center = Me.CubeGrid.WorldVolume.Center;
-            Vector3D shipBottom = VectorHelper.GetLowestPoint(this);
-
-            // project onto gravity vector
-            centerGridHeight = center.Dot(gravityDir);
-            bottomGridHeight = shipBottom.Dot(gravityDir);
-
-            // height difference along gravity
-            GridHeight = Math.Abs(centerGridHeight - bottomGridHeight);
-
-            GridHeight = IsLG ? GridHeight * 2.5 : GridHeight * 0.5;
+            Vector3I up = Base6Directions.GetIntVector(Controller.Orientation.Up);
+            Vector3I size = Me.CubeGrid.Max - Me.CubeGrid.Min + Vector3I.One;
+            int blocks = Math.Abs(size.X * up.X + size.Y * up.Y + size.Z * up.Z);
+            GridHeight = blocks * Me.CubeGrid.GridSize;
 
             Vector3D gravity = Controller.GetNaturalGravity();
             if (gravity.LengthSquared() < 1e-6)
@@ -327,8 +326,8 @@ namespace IngameScript.Domain
             }
 
             // Length along forward, once per grid reload. Tick clearance must not rebuild the box.
-            BoundingBoxD box = Me.CubeGrid.WorldAABB;
-            GridLength = 2 * Math.Abs(box.HalfExtents.Dot(Controller.WorldMatrix.Forward));
+            Vector3I fwd = Base6Directions.GetIntVector(Controller.Orientation.Forward);
+            GridLength = Math.Abs(size.X * fwd.X + size.Y * fwd.Y + size.Z * fwd.Z) * Me.CubeGrid.GridSize;
         }
 
         void ReloadThrusters()
@@ -399,6 +398,8 @@ namespace IngameScript.Domain
             Lcds1.Clear();
             Lcds2.Clear();
             lcdsMenu.Clear();
+            sawMenuColor = false;
+            sawLcd1Color = false;
             cockpitIniChanged = false;
 
             FetchLcdProviders();
@@ -436,6 +437,14 @@ namespace IngameScript.Domain
             PruneCockpitSpriteInis(seenCockpits);
 
             lcdsMenu.Add(Me.GetSurface(0));
+
+            if (screenIni != null)
+            {
+                if (sawMenuColor)
+                    screenIni.SeedScreenColors(menuFont, menuBack);
+                else if (sawLcd1Color)
+                    screenIni.SeedScreenColors(lcd1Font, lcd1Back);
+            }
 
             CleanSurfaces(Lcds1);
             CleanSurfaces(Lcds2);
@@ -503,25 +512,23 @@ namespace IngameScript.Domain
                 IMyTerminalBlock block = (IMyTerminalBlock)provider;
                 string name = block.CustomName ?? "";
                 string data = block.CustomData ?? "";
-                if (!string.IsNullOrEmpty(ignoreTag) &&
-                    (name.Contains(ignoreTag) || data.Contains(ignoreTag)))
+                if (!string.IsNullOrEmpty(ignoreTag) && (name.Contains(ignoreTag) || data.Contains(ignoreTag)) && block != Me)
                     continue;
 
                 IMyTextPanel panel = block as IMyTextPanel;
                 if (panel != null)
                     panel.Enabled = true;
-
                 for (int i = 0; i < provider.SurfaceCount; i++)
                 {
                     IMyTextSurface s = provider.GetSurface(i);
                     if (s == null) continue;
-                    PaintCockpitOrLcd(s, ic);
+                    PaintLCD(s, ic);
                 }
             }
             return this;
         }
 
-        static void PaintCockpitOrLcd(IMyTextSurface s, IniContext ic)
+        static void PaintLCD(IMyTextSurface s, IniContext ic)
         {
             string n = s.Name ?? "";
             Color bg = (ic.TransparentLCD && n.ToLower().Contains("transparent"))
@@ -546,6 +553,22 @@ namespace IngameScript.Domain
         {
             IMyTextSurface surface = provider.GetSurface(index);
             if (surface == null) return;
+
+            if (screenIni != null && screenIni.NeedsColorSeed)
+            {
+                if (dest == lcdsMenu && !sawMenuColor)
+                {
+                    menuFont = surface.FontColor;
+                    menuBack = surface.BackgroundColor;
+                    sawMenuColor = true;
+                }
+                else if (dest == lcds1 && !sawLcd1Color)
+                {
+                    lcd1Font = surface.FontColor;
+                    lcd1Back = surface.BackgroundColor;
+                    sawLcd1Color = true;
+                }
+            }
 
             if (setupSurface) SetupSurface(surface);
             dest.Add(surface);
@@ -587,6 +610,7 @@ namespace IngameScript.Domain
         public GridContext ReloadH2Tanks()
         {
             GetSameConstructBlocks(Tanks, ignoreTag);
+            H2Tanks.Clear();
 
             foreach (IMyGasTank tank in Tanks)
             {
