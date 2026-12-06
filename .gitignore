@@ -371,3 +371,5 @@ FodyWeavers.xsd
 /Flight Systems_Backup_2026-02-02-164317482.zip
 /Docking Routine_Backup_2026-02-02-164315576.zip
 /Cruise Control_Backup_2026-02-02-164314622.zip
+# MDK2 machine-local settings
+*.mdk.local.ini
