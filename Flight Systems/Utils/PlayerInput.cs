@@ -67,13 +67,14 @@ namespace IngameScript.Utils
             SetWheels(controller, true);
         }
 
-        public bool W() => controller.MoveIndicator.Z < - DeadZone;
-        public bool S() => controller.MoveIndicator.Z > DeadZone;
-        public bool A() => controller.MoveIndicator.X < -DeadZone;
-        public bool D() => controller.MoveIndicator.X > DeadZone;
-        public bool E() => controller.RollIndicator > DeadZone;
-        public bool Q() => controller.RollIndicator < -DeadZone;
-        public bool Space() => controller.MoveIndicator.Y > DeadZone;
-        public bool C() => controller.MoveIndicator.Y < - DeadZone;
+        // controller stays null until someone has sat in a seat since compile, so every read is null-safe.
+        public bool W() => controller != null && controller.MoveIndicator.Z < - DeadZone;
+        public bool S() => controller != null && controller.MoveIndicator.Z > DeadZone;
+        public bool A() => controller != null && controller.MoveIndicator.X < -DeadZone;
+        public bool D() => controller != null && controller.MoveIndicator.X > DeadZone;
+        public bool E() => controller != null && controller.RollIndicator > DeadZone;
+        public bool Q() => controller != null && controller.RollIndicator < -DeadZone;
+        public bool Space() => controller != null && controller.MoveIndicator.Y > DeadZone;
+        public bool C() => controller != null && controller.MoveIndicator.Y < - DeadZone;
     }
 }
