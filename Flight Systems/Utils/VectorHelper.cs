@@ -23,7 +23,7 @@ namespace IngameScript
                 return gDown;
 
             fHoriz.Normalize();
-            var theta = MathHelper.ToRadians(MathHelper.Clamp(angleDeg, 0, 35));
+            var theta = MathHelper.ToRadians(angleDeg);
 
             // Passed into VectorAlignedOverride, which settles on the antipode:
             // θ=0 → +g (same as GravityAlignedOverride) → ship Up = -g

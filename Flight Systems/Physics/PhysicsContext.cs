@@ -47,7 +47,8 @@ namespace IngameScript.Physics
             netDecel,
             distanceToGPS;
 
-        double peakGravity = double.NaN;
+        double pitchDeg;
+        bool upHolds;
 
         bool isGpsOnPlanet,
             isStopped;
@@ -99,10 +100,8 @@ namespace IngameScript.Physics
             {
                 netDecel = ComputeNetDecel(gc);
 
-                if (double.IsNaN(peakGravity) || Gravity > peakGravity)
-                    peakGravity = Gravity;
-
-                desiredUpVector = VectorHelper.PitchUp(gc, NaturalGravity, GetMaxPitchAngle(gc));
+                ComputeClimb(gc);
+                desiredUpVector = VectorHelper.PitchUp(gc, NaturalGravity, pitchDeg);
                 groundLevel = GetPlanetElevation(gc.Controller, MyPlanetElevation.Surface);
                 seaLevel = GetPlanetElevation(gc.Controller, MyPlanetElevation.Sealevel);
                 climbRate = VectorHelper.GetGravityAlignedVerticalVelocity(gc, this);
@@ -123,8 +122,6 @@ namespace IngameScript.Physics
                     planetCenter = GetPlanetCenter(gc.Controller);
                 }
             }
-            else
-                peakGravity = double.NaN;
 
             if (command.State == MainState.Gps)
             {
@@ -153,6 +150,8 @@ namespace IngameScript.Physics
         Vector3D Velocity => velocity;
         public Vector3D Accel => accel;
         public Vector3D DesiredUpVector => desiredUpVector;
+        public double ClimbPitch => pitchDeg;
+        public bool UpHolds => upHolds;
         public Vector3D PlanetCenter => planetCenter;
         public double Gravity => gravity;
         public double GroundLevel => groundLevel;
@@ -324,38 +323,24 @@ namespace IngameScript.Physics
             return thrustAccel - Gravity;  // positive = can decelerate
         }
 
-        public double GetMaxPitchAngle(GridContext gc)
+        // Nose raised by theta: up thrust lifts Up*cos(theta), forward thrust lifts Fwd*sin(theta).
+        // The sum peaks at atan(Fwd/Up), under 45 when up is stronger and over 45 when forward is.
+        // Gravity is not in the angle. It only decides whether the thrust is enough.
+        void ComputeClimb(GridContext gc)
         {
-            double upThrust = 0, fwdThrust = 0;
+            double up = 0, fwd = 0;
             foreach (var t in gc.UpwardThrusters)
-                if (t.IsFunctional) upThrust += t.MaxEffectiveThrust;
+                if (t.IsFunctional) up += t.MaxEffectiveThrust;
             foreach (var t in gc.ForwardThrusters)
-                if (t.IsFunctional) fwdThrust += t.MaxEffectiveThrust;
+                if (t.IsFunctional) fwd += t.MaxEffectiveThrust;
 
-            double massKg = gc.Controller.CalculateShipMass().PhysicalMass;
-            double g = double.IsNaN(peakGravity) ? Gravity : peakGravity, weight = massKg * g;
+            // Spare thrust for dampeners and effective-thrust lag (atmo).
+            const double UpReserve = 0.90;   // lift counts at most 90% of up thrust
+            // Nose straight up leaves no heading to tilt toward, so stop short of 90.
+            const double MaxPitch = 85;
 
-            if (upThrust <= 1e-6 || weight <= 0)
-                return 0;
-
-            // spare lift for dampeners + effective-thrust lag (atmo)
-            const double UpReserve = 0.90;   // use at most 70% of up T for hover
-            const double FwdReserve = 0.80;  // keep half of forward for speed
-
-            double maxFromLift = 0, liftBudget = upThrust * UpReserve;
-            if (liftBudget > weight)
-                maxFromLift = MathHelper.ToDegrees(Math.Acos(MathHelper.Clamp(weight / liftBudget, 0, 1)));
-
-            double maxFromAft = 0, aftBudget = fwdThrust * FwdReserve;
-            if (aftBudget > 0)
-                maxFromAft = MathHelper.ToDegrees(Math.Atan(aftBudget / weight));
-
-            return Math.Min(maxFromLift, maxFromAft);
-        }
-
-        public void UnlockClimbPitch()
-        {
-            peakGravity = double.NaN;
+            pitchDeg = Math.Min(MathHelper.ToDegrees(Math.Atan2(fwd, up)), MaxPitch);
+            upHolds = UpReserve * up > Mass.PhysicalMass * Gravity;
         }
     }
 }

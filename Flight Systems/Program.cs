@@ -1270,8 +1270,11 @@ namespace IngameScript
             if (pc.GroundLevel >= ic.SafeAltitude)
                 return false;
 
-            var thetaDeg = pc.GetMaxPitchAngle(gc);
+            var thetaDeg = pc.ClimbPitch;
             if (thetaDeg < 1.0)
+                return false;
+            // Up thrust alone cannot lift it level, so Lift would never finish. Pitch from the ground.
+            if (!pc.UpHolds)
                 return false;
 
             return pc.GroundLevel < TailClearance(gc, thetaDeg);
@@ -1700,8 +1703,6 @@ namespace IngameScript
             gc.ResetThrusters(gc.Thrusters);
             DisarmForwardRay(gc);
             DisarmDown();
-            if (pc != null)
-                pc.UnlockClimbPitch();
         }
 
         ////////////////////////////////////////////////////////
