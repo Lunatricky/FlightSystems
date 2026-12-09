@@ -1297,6 +1297,12 @@ namespace IngameScript
                 command.Param.Step = Step.Climb;
         }
 
+        // Flight ticks in a row where thrust cannot hold the ship at the climb pitch. 40 is about 2 s.
+        const int ClearTicks = 40;
+        int noClearTicks,
+            lastNoClearTick = -100;
+        bool landNoClear;
+
         bool climbBoost;
         int climbDropStreak,
             climbRiseStreak,
@@ -1306,6 +1312,8 @@ namespace IngameScript
         private void Climb(GridContext gc, double CruiseSpeed)
         {
             var inClimb = command.Param.Step == Step.Climb || command.Param.Step == Step.Orbit;
+            if (inClimb && ClimbCannotClear(gc))
+                return;
             if (!inClimb)
             {
                 climbReleasedThisTick = false;
@@ -1328,6 +1336,28 @@ namespace IngameScript
                 return;
 
             CruiseControl(CruiseSpeed, timeSinceLastRun);
+        }
+
+        // Thrust cannot lift the ship at the climb pitch, so land rather than fall back onto the planet.
+        // Same hand-off as a GPS arrival: abort, then the Land state.
+        bool ClimbCannotClear(GridContext gc)
+        {
+            if (pc.CanClear)
+            {
+                noClearTicks = 0;
+                return false;
+            }
+
+            // Only back-to-back flight ticks count, so an old count cannot finish a later stretch.
+            noClearTicks = tick - lastNoClearTick == tickSplit ? noClearTicks + 1 : 1;
+            lastNoClearTick = tick;
+            if (noClearTicks < ClearTicks)
+                return false;
+
+            AbortShipContext(gc);
+            command.State = MainState.Land;
+            landNoClear = true;
+            return true;
         }
 
         void ArmClimbBoost()
@@ -1676,6 +1706,7 @@ namespace IngameScript
         void AbortShipContext(GridContext gc)
         {
             sb = new SystemBools();
+            landNoClear = false;
 
             command.Empty();
             previousRate = PREV_RATE;
@@ -1976,7 +2007,8 @@ namespace IngameScript
             double projected;
             ProjectFall(pc.MaxYDecel, SurfaceLeft(gc, pc.GroundLevel), out projected);
             var gate = projected;
-            if (gc.ShipType != ShipType.Atmo)
+            // A climb that cannot clear gravity lands even when it cannot brake. Orbit would only abort again.
+            if (gc.ShipType != ShipType.Atmo && !landNoClear)
                 if (gate - 0.25 < 0)
                 {
                     AbortShipContext(gc);

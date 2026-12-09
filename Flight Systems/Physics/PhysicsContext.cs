@@ -48,7 +48,8 @@ namespace IngameScript.Physics
             distanceToGPS;
 
         double pitchDeg;
-        bool upHolds;
+        bool canClear = true,
+            upHolds;
 
         bool isGpsOnPlanet,
             isStopped;
@@ -122,6 +123,8 @@ namespace IngameScript.Physics
                     planetCenter = GetPlanetCenter(gc.Controller);
                 }
             }
+            else
+                canClear = true;
 
             if (command.State == MainState.Gps)
             {
@@ -151,6 +154,7 @@ namespace IngameScript.Physics
         public Vector3D Accel => accel;
         public Vector3D DesiredUpVector => desiredUpVector;
         public double ClimbPitch => pitchDeg;
+        public bool CanClear => canClear;
         public bool UpHolds => upHolds;
         public Vector3D PlanetCenter => planetCenter;
         public double Gravity => gravity;
@@ -326,6 +330,7 @@ namespace IngameScript.Physics
         // Nose raised by theta: up thrust lifts Up*cos(theta), forward thrust lifts Fwd*sin(theta).
         // The sum peaks at atan(Fwd/Up), under 45 when up is stronger and over 45 when forward is.
         // Gravity is not in the angle. It only decides whether the thrust is enough.
+        // CanClear is false when the lift at that angle cannot hold the weight, at this altitude and thrust.
         void ComputeClimb(GridContext gc)
         {
             double up = 0, fwd = 0;
@@ -336,11 +341,15 @@ namespace IngameScript.Physics
 
             // Spare thrust for dampeners and effective-thrust lag (atmo).
             const double UpReserve = 0.90;   // lift counts at most 90% of up thrust
+            const double FwdReserve = 0.80;  // and at most 80% of forward thrust
             // Nose straight up leaves no heading to tilt toward, so stop short of 90.
             const double MaxPitch = 85;
 
             pitchDeg = Math.Min(MathHelper.ToDegrees(Math.Atan2(fwd, up)), MaxPitch);
-            upHolds = UpReserve * up > Mass.PhysicalMass * Gravity;
+            var weight = Mass.PhysicalMass * Gravity;
+            var theta = MathHelper.ToRadians(pitchDeg);
+            canClear = UpReserve * up * Math.Cos(theta) + FwdReserve * fwd * Math.Sin(theta) > weight;
+            upHolds = UpReserve * up > weight;
         }
     }
 }
