@@ -1532,7 +1532,7 @@ namespace IngameScript
 
         void CruiseControl(double cruiseSpeed, double dt)
         {
-            if (pc.ForwardVelocity >= ic.CruiseSpeed)
+            if (pc.ForwardVelocity >= cruiseSpeed)
             {
                 currentOverride = 0;
                 currentBrake = 0;
