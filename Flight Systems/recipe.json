@@ -85,13 +85,30 @@
         {
           "type": "ShipConnector",
           "tag": "[FS_home]",
+          "tagIn": "customData",
           "required": false,
-          "note": "IniContext.HomeConnector(): the connector carrying the exact line [FS_home] is the home connector for Dock GPS / return-home. Optional: without it no home point is used."
+          "note": "IniContext.HomeConnector() and MenuScreens.BlockMarked(): the home connector is the one whose Custom Data holds the exact line [FS_home] (StaticConnectorStamp.HasExactLine on connector.CustomData). The block NAME is never read, so the tag must be a line in Custom Data. Optional: without it no home point is used."
+        },
+        {
+          "type": "ShipConnector",
+          "tag": "[FS_trigger]",
+          "tagIn": "customData",
+          "required": false,
+          "note": "Program.ConnectorIsTrigger(): the ship's own connected connector triggers Dock Mode when it is in the 'Dock trigger' group, or its Custom Data holds the exact line [FS_trigger] (Trigger Tag key; HasExactLine). Custom Data only, the name is not read; a [FS_pad] line on the same connector wins over [FS_trigger]. Optional: the group does the same."
+        },
+        {
+          "type": "ShipConnector",
+          "tag": "[FS_pad]",
+          "tagIn": "customData",
+          "required": false,
+          "note": "Program.ConnectorIsPad(): the OTHER connector (the one the ship docked to) counts as a pad when it is in the 'Landing pad' group, its Custom Data holds the exact line [FS_pad] (LPad Tag key; HasExactLine), or it has Static=true. Custom Data only, the name is not read. Normally on the pad/station grid, which is another blueprint; here for a ship that is itself a pad. Optional."
         },
         {
           "type": "LandingGear",
+          "tag": "[FS_trigger]",
+          "tagIn": "customData",
           "required": false,
-          "note": "Program.GearDocking(): a locked landing gear in the 'Dock trigger' group (or carrying [FS_trigger]) also counts as docked. Optional alternative to a connector."
+          "note": "Program.GearDocking(): a locked landing gear counts as docked when it is in the 'Dock trigger' group, or its Custom Data holds the exact line [FS_trigger] (HasExactLine on gear.CustomData). Custom Data only, the name is not read. [FS_ignore] (in name or Custom Data) excludes a gear. Optional alternative to a connector."
         },
         {
           "type": "Cockpit",
@@ -108,7 +125,7 @@
         {
           "name": "-Dock trigger",
           "required": false,
-          "note": "Program.FillConnectorGroup/FillGearGroup(ic.DockTriggerGroup): connectors/gears in this group trigger Dock Mode. Optional: [FS_trigger] lines in the block Custom Data do the same."
+          "note": "Program.FillConnectorGroup/FillGearGroup(ic.DockTriggerGroup): connectors/gears in this group trigger Dock Mode. Optional: an exact [FS_trigger] line in the block's Custom Data does the same."
         },
         {
           "name": "-Landing pad",
@@ -138,7 +155,7 @@
           "section": "Dock groups and tags",
           "text": "Dock=-Dock Mode\nTrigger=-Dock trigger\nLPad=-Landing pad\nOverride Blocks=[FS_override]\nTrigger Tag=[FS_trigger]\nLPad Tag=[FS_pad]",
           "required": false,
-          "note": "FS writes this section itself on first run (IniContext.ParseIni/WriteCustomData SetKept); listing it gives a test copy the code defaults. Keys already present are never changed. Names/tags only this script reads are player settings (GROK_SE_BUILD sec. 4)."
+          "note": "FS writes this section itself on first run (IniContext.ParseIni/WriteCustomData SetKept); listing it gives a test copy the code defaults. Keys already present are never changed. Names/tags only this script reads are player settings (MD files/Scripts/GROK_SE_BUILD.md sec. 5)."
         }
       ],
       "sidecar": {
@@ -179,13 +196,35 @@
         {
           "type": "ShipConnector",
           "tag": "[FS_home]",
+          "tagIn": "customData",
           "required": false,
-          "note": "IniContext.HomeConnector(): exact line [FS_home] marks the home connector."
+          "note": "IniContext.HomeConnector(): exact line [FS_home] in the connector's Custom Data marks the home connector (name not read)."
+        },
+        {
+          "type": "ShipConnector",
+          "tag": "[FS_trigger]",
+          "tagIn": "customData",
+          "required": false,
+          "note": "Program.ConnectorIsTrigger(): the ship's own connected connector triggers Dock Mode when it is in the 'Dock trigger' group, or its Custom Data holds the exact line [FS_trigger] (Trigger Tag key; HasExactLine). Custom Data only, the name is not read; a [FS_pad] line on the same connector wins over [FS_trigger]. Optional: the group does the same."
+        },
+        {
+          "type": "ShipConnector",
+          "tag": "[FS_pad]",
+          "tagIn": "customData",
+          "required": false,
+          "note": "Program.ConnectorIsPad(): the OTHER connector (the one the ship docked to) counts as a pad when it is in the 'Landing pad' group, its Custom Data holds the exact line [FS_pad] (LPad Tag key; HasExactLine), or it has Static=true. Custom Data only, the name is not read. Normally on the pad/station grid, which is another blueprint; here for a ship that is itself a pad. Optional."
         },
         {
           "type": "LandingGear",
           "required": false,
           "note": "GridContext ctor adds gears; Program.GearDocking() and the 'No landing gear' note (gearLockNote) use them; AutoLand locks them."
+        },
+        {
+          "type": "LandingGear",
+          "tag": "[FS_trigger]",
+          "tagIn": "customData",
+          "required": false,
+          "note": "Program.GearDocking(): a locked landing gear counts as docked when it is in the 'Dock trigger' group, or its Custom Data holds the exact line [FS_trigger] (HasExactLine on gear.CustomData). Custom Data only, the name is not read. [FS_ignore] (in name or Custom Data) excludes a gear. Optional alternative to a connector."
         },
         {
           "type": "Cockpit",
@@ -345,6 +384,13 @@
           "type": "ShipConnector",
           "name": "Pad B Connector",
           "note": "Second connector for 'nearest/safest' pad tests; at least 10 m from Pad A."
+        },
+        {
+          "type": "ShipConnector",
+          "tag": "[FS_pad]",
+          "tagIn": "customData",
+          "required": false,
+          "note": "Program.ConnectorIsPad(): the OTHER connector (the one the ship docked to) counts as a pad when it is in the 'Landing pad' group, its Custom Data holds the exact line [FS_pad] (LPad Tag key; HasExactLine), or it has Static=true. Custom Data only, the name is not read. Normally on the pad/station grid, which is another blueprint; here for a ship that is itself a pad. Optional."
         }
       ],
       "grids": [
