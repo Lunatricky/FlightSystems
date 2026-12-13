@@ -644,13 +644,6 @@ namespace IngameScript.Domain
             return this;
         }
 
-        public GridContext ReloadTanks()
-        {
-            GetSameConstructBlocks(Tanks, ignoreTag);
-
-            return this;
-        }
-
         public GridContext ReloadH2Tanks()
         {
             GetSameConstructBlocks(Tanks, ignoreTag);
@@ -703,33 +696,39 @@ namespace IngameScript.Domain
             ControlledBlocks.Clear();
 
             var group = GridTS.GetBlockGroupWithName(dockGroupTag);
-
-            if (ControlledBlocks.Count == 0 && group != null)
+            if (group != null)
             {
                 var blocksGroup = new List<IMyFunctionalBlock>();
                 group.GetBlocksOfType(blocksGroup);
                 ControlledBlocks.AddList(blocksGroup);
+                return this;
             }
-            else
+
+            // One scan for every controlled type and the override tag, then a type check per block.
+            ControlledToolBlocks.Clear();
+            var all = new List<IMyFunctionalBlock>();
+            GridTS.GetBlocksOfType(all, x => x.IsSameConstructAs(Me));
+            foreach (var b in all)
             {
-                ReloadControlledBlocks();
-                ControlledBlocks.AddList(ReloadOverrideGroup(overrideBlockTag));
-                ControlledBlocks.Remove(Me);
+                if (b == Me)
+                    continue;
+
+                var name = b.CustomName;
+                var data = b.CustomData;
+                bool ok = !Hlp.Has(name, ignoreTag) && !Hlp.Has(data, ignoreTag) && !Hlp.Has(name, lcdMenuTag),
+                    tool = b is IMyShipToolBase,
+                    ov = !data.Contains("Flight Systems") && (Hlp.Has(name, overrideBlockTag) || Hlp.Has(data, overrideBlockTag));
+                if (ok && tool)
+                    ControlledToolBlocks.Add(b);
+                if (ov || ok && !tool && (b is IMyThrust || b is IMyMechanicalConnectionBlock || b is IMyReflectorLight
+                    || b is IMySearchlight || b is IMySensorBlock || b is IMyLaserAntenna || b is IMyRadioAntenna
+                    || b is IMyBeacon || b is IMyOreDetector || b is IMyTextPanel || b is IMyEmotionControllerBlock
+                    || b is IMyProgrammableBlock))
+                    ControlledBlocks.Add(b);
             }
+
             return this;
         }
-
-        List<IMyFunctionalBlock> ReloadOverrideGroup(string overrideBlockTag)
-        {
-            var OverrideBlocks = new List<IMyFunctionalBlock>();
-            GridTS.GetBlocksOfType(OverrideBlocks, block =>
-                block.IsSameConstructAs(Me) && (!block.CustomData.Contains("Flight Systems")) &&
-                (Hlp.Has(block.CustomName, overrideBlockTag) || Hlp.Has(block.CustomData, overrideBlockTag))
-                //TODO improve this!
-            );
-            return OverrideBlocks;
-        }
-
         void SetConnectors()
         {
             foreach (var connector in Connectors)
@@ -737,41 +736,6 @@ namespace IngameScript.Domain
                 connector.IsParkingEnabled = false;
                 connector.PullStrength = 0.00005f;
             }
-        }
-
-        void ReloadControlledBlocks()
-        {
-            ControlledBlocks.Clear();
-            ControlledToolBlocks.Clear();
-
-            AddBlocks<IMyShipToolBase>(ControlledToolBlocks);
-            AddBlocks<IMyThrust>(ControlledBlocks);
-            AddBlocks<IMyMechanicalConnectionBlock>(ControlledBlocks);
-            AddBlocks<IMyReflectorLight>(ControlledBlocks);
-            AddBlocks<IMySearchlight>(ControlledBlocks);
-            AddBlocks<IMySensorBlock>(ControlledBlocks);
-            AddBlocks<IMyLaserAntenna>(ControlledBlocks);
-            AddBlocks<IMyRadioAntenna>(ControlledBlocks);
-            AddBlocks<IMyBeacon>(ControlledBlocks);
-            AddBlocks<IMyOreDetector>(ControlledBlocks);
-            AddBlocks<IMyTextPanel>(ControlledBlocks);
-            AddBlocks<IMyEmotionControllerBlock>(ControlledBlocks);
-            AddBlocks<IMyProgrammableBlock>(ControlledBlocks);
-        }
-
-        void AddBlocks<T>(List<IMyFunctionalBlock> blocks) where T : class, IMyFunctionalBlock
-        {
-            var tempList = new List<T>();
-
-            GridTS.GetBlocksOfType(tempList, tempBlock =>
-                tempBlock.IsSameConstructAs(Me) &&
-                !Hlp.Has(tempBlock.CustomName, ignoreTag) &&
-                !Hlp.Has(tempBlock.CustomData, ignoreTag) &&
-                !Hlp.Has(tempBlock.CustomName, lcdMenuTag)
-            );
-
-            foreach (var block in tempList)
-                blocks.Add(block);
         }
 
         bool IsHydrogenTank(IMyGasTank tank)

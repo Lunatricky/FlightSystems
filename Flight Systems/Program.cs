@@ -1547,10 +1547,9 @@ namespace IngameScript
                     }
                     break;
                 case 5:
-                    // Dock cached blocks. Tag sync above already ran with Dock Mode off.
+                    // Dock cached blocks. Tanks were filled in phase 4.
                     if (ic.AllowDockMode)
                         gc.ReloadConnectors()
-                            .ReloadTanks()
                             .ReloadControlledBlocks(ic.DockGroupTag, ic.OverrideBlockTag);
                     break;
                 default:
