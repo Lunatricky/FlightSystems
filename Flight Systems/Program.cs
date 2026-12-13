@@ -207,9 +207,16 @@ namespace IngameScript
                     command = new Command(argument);
             }
 
+            if (lastP > 0)
+            {
+                rl += "P" + lastP + ":" + Runtime.LastRunTimeMs.ToString("F1") + "ms " + lastI + "i\n";
+                lastP = 0;
+            }
+
             if (rp > 0)
             {
                 Phase();
+                Echo(rl);
                 return;
             }
 
@@ -261,7 +268,7 @@ namespace IngameScript
                         RefreshHudLines();
                         Sprites.PaintHud();
                         task = Task.ResetControllers;
-                        Echo(GetRuntimeInfo());
+                        Echo(rl + GetRuntimeInfo());
                         return;
                     }
 
@@ -345,7 +352,7 @@ namespace IngameScript
                 else
                     isDocked = connectorSafePasses >= 2 || gearDock;
                 task = Task.IsDocked;
-                Echo(GetRuntimeInfo());
+                Echo(rl + GetRuntimeInfo());
                 return;
             }
 
@@ -382,7 +389,7 @@ namespace IngameScript
 
             if (isDockMode)
             {
-                Echo(GetRuntimeInfo());
+                Echo(rl + GetRuntimeInfo());
                 return;
             }
 
@@ -405,7 +412,7 @@ namespace IngameScript
                 if (CheckIni())
                 {
                     task = Task.CheckIni;
-                    Echo(GetRuntimeInfo());
+                    Echo(rl + GetRuntimeInfo());
                     return;
                 }
 
@@ -436,7 +443,7 @@ namespace IngameScript
 
             tick++;
 
-            Echo(GetRuntimeInfo());
+            Echo(rl + GetRuntimeInfo());
         }
 
         private bool IsShipControlled()
@@ -581,7 +588,7 @@ namespace IngameScript
             double avgRuntime = RunTimeSum / SumCounter, avgInstructions = InstructionSum / SumCounter;
 
             ic.SaveCommand(command);
-            var report = $"Local Max\nTask: {maxTask}\nRuntime: {MaxRuntime} Ms\nInstructions: {MaxInstruction} Ms\n\nAverage\nRuntime: {avgRuntime:F4} Ms\nInstructions: {avgInstructions:0}";
+            var report = $"Local Max\nTask: {maxTask}\nRuntime: {MaxRuntime} Ms\nInstructions: {MaxInstruction}\n\nAverage\nRuntime: {avgRuntime:F4} Ms\nInstructions: {avgInstructions:0}";
             if (gearLockNote != null)
                 report = report + "\n" + gearLockNote;
             if (textModeEcho != null)
@@ -1501,11 +1508,14 @@ namespace IngameScript
         // Reload state. rp is the phase (1..6) of the reload in progress, 0 when ready. One phase runs per tick.
         int rp, drift;
         bool quiet, stale, wasDocked, afterUndock;
+        string rl = "";
+        int lastP, lastI;
 
         void Reload(bool q = false)
         {
             rp = 1;
             quiet = q;
+            rl = "";
             stale = false;
             drift = 0;
             if (command.State == MainState.Reload)
@@ -1514,7 +1524,8 @@ namespace IngameScript
 
         void Phase()
         {
-            switch (rp++)
+            int n = rp++;
+            switch (n)
             {
                 case 1:
                     ic.ParseIni();
@@ -1583,8 +1594,10 @@ namespace IngameScript
                     RedrawSpriteLcds();
                     break;
             }
-        }
 
+            lastP = n;
+            lastI = Runtime.CurrentInstructionCount;
+        }
         // Every 100 ticks, never while docked: reload once after undock, when a cached thruster, gyro or
         // controller was closed, and as a drift refresh about every 53 s. These wait for Idle.
         // A destroyed active controller reloads at once.
