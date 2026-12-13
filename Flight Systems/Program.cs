@@ -390,6 +390,11 @@ namespace IngameScript
             {
                 ic.SaveCommand(command);
                 Echo("ErrorMessage: \n" + gc.ErrorMessage.ToString());
+                if (tickCount > 500)
+                {
+                    tickCount = 0;
+                    Reload();
+                }
                 return;
             }
 

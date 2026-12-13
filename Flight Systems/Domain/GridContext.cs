@@ -101,6 +101,7 @@ namespace IngameScript.Domain
             Controllers.Clear();
             Cockpits.Clear();
             Controller = null;
+            ErrorMessage.Clear();
 
             Thrusters.Clear();
             ionThrusters.Clear();
