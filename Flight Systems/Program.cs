@@ -344,20 +344,23 @@ namespace IngameScript
                     isDocked = false;
                 else
                     isDocked = connectorSafePasses >= 2 || gearDock;
-                // After a recompile the dock flags start false, so an undocked ship whose tanks are still
-                // in stockpile never sees a dock-mode change. Once the two-pass check has settled, apply the
-                // dock state once. Not while a first safe pass is waiting for its confirmation.
-                if (!dockSynced && ic.AllowDockMode && (isDocked || (dockChecks >= 3 && connectorSafePasses != 1)))
-                {
-                    dockSynced = true;
-                    DockToggle(gc, isDocked, anyConnected);
-                    lastDockMode = isDockMode;
-                }
                 task = Task.IsDocked;
                 Echo(GetRuntimeInfo());
                 return;
             }
 
+            // After a recompile the dock flags start false, so an undocked ship whose tanks are still in
+            // stockpile never sees a dock-mode change. Apply it once, off the dock-check tick. A docked ship
+            // gets its change from the dock-mode transition below.
+            if (tickCount % 50 == 11 && !dockSynced && ic.AllowDockMode && (isDocked || dockChecks >= 3 && connectorSafePasses != 1))
+            {
+                dockSynced = true;
+                if (!isDocked)
+                {
+                    DockToggle(gc, false, anyConnected);
+                    lastDockMode = isDockMode;
+                }
+            }
             if (tickCount % 50 == 2 && !IsShipControlled())
                 DrawFlightLcds();
 
@@ -1492,7 +1495,7 @@ namespace IngameScript
 
         // Reload state. rp is the phase (1..6) of the reload in progress, 0 when ready. One phase runs per tick.
         int rp, drift;
-        bool quiet, stale, wasDocked;
+        bool quiet, stale, wasDocked, afterUndock;
 
         void Reload(bool q = false)
         {
@@ -1515,6 +1518,9 @@ namespace IngameScript
                     // The remote in gc.Controller keeps its thrust.
                     if (menuToggle || menuSeatHold)
                         HoldMenuSeat();
+                    // A quiet reload skips the tag sync and the LCD rebind. After an undock it keeps the LCD rebind.
+                    if (quiet)
+                        rp = afterUndock ? 3 : 4;
                     break;
                 case 2:
                     SyncDockConnectors();
@@ -1551,6 +1557,11 @@ namespace IngameScript
                     if (ic.AllowDockMode)
                         gc.ReloadConnectors()
                             .ReloadControlledBlocks(ic.DockGroupTag, ic.OverrideBlockTag);
+                    if (quiet)
+                    {
+                        rp = 0;
+                        afterUndock = false;
+                    }
                     break;
                 default:
                     if (gc.ErrorMessage.Length == 0)
@@ -1584,6 +1595,7 @@ namespace IngameScript
             {
                 wasDocked = false;
                 stale = true;
+                afterUndock = true;
             }
 
             if (++drift >= 32)
