@@ -36,9 +36,11 @@ namespace IngameScript
         bool isDocked,
             isDockMode,
             lastDockMode,
+            dockSynced,
             anyConnected;
         int connectorSafePasses,
-            connectorSafeMisses;
+            connectorSafeMisses,
+            dockChecks;
         bool knownGridStatic,
             dockWarning;
         int dockWarningTicks,
@@ -303,6 +305,7 @@ namespace IngameScript
                 SaveDockGps();
                 // Two connector passes to enter. One failed read does not dock and does not undock.
                 // A locked gear whose line matches Dock Trigger Tag joins connectorOpen as one hold.
+                if (dockChecks < 3) dockChecks++;
                 bool connectorOpen = ConnectorSafeToDock(), gearDock = GearDocking();
                 var held = connectorOpen || gearDock;
                 var connectorSafe = ic.AllowDockMode && !gridStatic && connectorOpen;
@@ -341,6 +344,15 @@ namespace IngameScript
                     isDocked = false;
                 else
                     isDocked = connectorSafePasses >= 2 || gearDock;
+                // After a recompile the dock flags start false, so an undocked ship whose tanks are still
+                // in stockpile never sees a dock-mode change. Once the two-pass check has settled, apply the
+                // dock state once. Not while a first safe pass is waiting for its confirmation.
+                if (!dockSynced && ic.AllowDockMode && (isDocked || (dockChecks >= 3 && connectorSafePasses != 1)))
+                {
+                    dockSynced = true;
+                    DockToggle(gc, isDocked, anyConnected);
+                    lastDockMode = isDockMode;
+                }
                 task = Task.IsDocked;
                 Echo(GetRuntimeInfo());
                 return;
