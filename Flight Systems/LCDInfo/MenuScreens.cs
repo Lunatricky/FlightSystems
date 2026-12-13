@@ -378,26 +378,25 @@ namespace IngameScript
             Action close,
             ref bool closed)
         {
-            int gpsRow = FlightGpsRow(gc);
-            if (SelectedRow == gpsRow + 1)
+            int backRow = FlightBackRow(gc);
+            if (SelectedRow == backRow)
             {
                 ReturnHome();
                 return true;
             }
 
-            if (SelectedRow == gpsRow)
+            if (SelectedRow == 1)
             {
                 gpsMenu.Open();
                 return true;
             }
 
             MainState ms = MainState.Idle;
-            int pick = 1;
 
-            if (SelectedRow == pick++) ms = MainState.Cruise;
-            else if (gc.ShipType != ShipType.Atmo && SelectedRow == pick++) ms = MainState.Orbit;
-            else if (SelectedRow == pick++) ms = MainState.CNav;
-            else if (SelectedRow == pick++) ms = MainState.Land;
+            if (SelectedRow == 2) ms = MainState.Cruise;
+            else if (SelectedRow == 3) ms = MainState.CNav;
+            else if (SelectedRow == 4) ms = MainState.Land;
+            else if (gc.ShipType != ShipType.Atmo && SelectedRow == 5) ms = MainState.Orbit;
 
             if (ms == MainState.Idle)
                 return false;
@@ -854,7 +853,7 @@ namespace IngameScript
         {
             int max = 7;
             if (view == MenuView.Flight)
-                max = FlightGpsRow(gc) + 1;
+                max = FlightBackRow(gc);
             else if (view == MenuView.Toggles)
                 max = ToggleValueRows + 1;
             else if (view == MenuView.Numbers)
@@ -882,28 +881,20 @@ namespace IngameScript
 
         static int RunningFlightRow(GridContext gc, SystemBools sb)
         {
-            int row = 1, selected = 0;
-
-            if (sb.GpsToggle) selected = row;
-            if (selected == 0 && sb.CruiseToggle) selected = row;
-            row++;
-            if (selected == 0 && sb.CNavToggle) selected = row;
-            row++;
-            if (selected == 0 && sb.LandToggle) selected = row;
-            row++;
-            if (gc.ShipType != ShipType.Atmo)
-            {
-                if (selected == 0 && sb.OrbitToggle) selected = row;
-                row++;
-            }
-            return selected;
+            if (sb.GpsToggle) return 1;
+            if (sb.CruiseToggle) return 2;
+            if (sb.CNavToggle) return 3;
+            if (sb.LandToggle) return 4;
+            if (gc.ShipType != ShipType.Atmo && sb.OrbitToggle) return 5;
+            return 0;
         }
 
-        static int FlightGpsRow(GridContext gc)
+        // Back is the last row of the Flight page. Rows: 1 GPS, 2 Cruise, 3 CNav, 4 Land, 5 Orbit (not Atmo).
+        static int FlightBackRow(GridContext gc)
         {
             if (gc.ShipType != ShipType.Atmo)
-                return 5;
-            return 4;
+                return 6;
+            return 5;
         }
 
         void ClampRow(int min, int max)
