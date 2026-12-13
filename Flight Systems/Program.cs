@@ -96,9 +96,7 @@ namespace IngameScript
             gc.ReleaseBorrowed();
             SaveSnaps();
 
-            CheckIni();
-
-            if (gc.LcdsMenu.Count > 0) menuHud.FlightSystemIdle(ic, gc, sb);
+            rp = 1;
         }
 
         public void Main(string argument)
@@ -207,6 +205,12 @@ namespace IngameScript
                     command = new Command(argument);
             }
 
+            if (rp > 0)
+            {
+                Phase();
+                return;
+            }
+
             CloseMenuIfSeatEmpty();
 
             inputLock++;
@@ -278,6 +282,7 @@ namespace IngameScript
             {
                 groupSyncTicks = 0;
                 SyncDockGroupsIfChanged();
+                RefreshCheck();
             }
             if (tickCount % 50 == 1)
             {
@@ -286,7 +291,7 @@ namespace IngameScript
                 if (gridStatic != knownGridStatic)
                 {
                     ic.ParseIni();
-                    ReloadGridContext(gc, ic);
+                    Reload();
                     gridStatic = GridIsStatic();
                 }
 
@@ -438,10 +443,7 @@ namespace IngameScript
                     DockToggle(gc, false);
                     lastDockMode = isDockMode;
                 }
-                ReloadGridContext(gc, ic);
-                ic.ApplySavedCommand(command, ref sb);
-                tick = 0;
-                RedrawSpriteLcds();
+                Reload();
                 return true;
             }
 
@@ -582,7 +584,7 @@ namespace IngameScript
             if (GridIsStatic())
             {
                 if (command.State == MainState.Reload)
-                    ReloadGridContext(gc, ic);
+                    Reload();
                 else if (command.State == MainState.Abort)
                     AbortShipContext(gc);
                 return;
@@ -597,7 +599,7 @@ namespace IngameScript
             if (Hlp.D(gc.Controller))
             {
                 if (command.State == MainState.Reload)
-                    ReloadGridContext(gc, ic);
+                    Reload();
                 else if (command.State == MainState.Abort)
                     AbortShipContext(gc);
                 return;
@@ -624,7 +626,7 @@ namespace IngameScript
             switch (command.State)
             {
                 case MainState.Reload:
-                    ReloadGridContext(gc, ic);
+                    Reload();
                     break;
                 case MainState.Abort:
                     AbortShipContext(gc);
@@ -1472,53 +1474,117 @@ namespace IngameScript
             }
         }
 
-        private void ReloadGridContext(GridContext gc, IniContext ic)
+        // Reload state. rp is the phase (1..6) of the reload in progress, 0 when ready. One phase runs per tick.
+        int rp, drift;
+        bool quiet, stale, wasDocked;
+
+        void Reload(bool q = false)
         {
-            gc.Setup(ic);
-            // Setup turns thrust on for every cockpit. The occupied seat is the menu keyboard.
-            // The remote in gc.Controller keeps its thrust.
-            if (menuToggle || menuSeatHold)
-                HoldMenuSeat();
-            SyncDockConnectors();
-            RememberSyncedGroupIds();
+            rp = 1;
+            quiet = q;
+            stale = false;
+            drift = 0;
+            if (command.State == MainState.Reload)
+                command.Empty();
+        }
 
-            gc.ReloadLCDs()
-                .ReloadH2Tanks()
-                .ReloadBatteries();
-            if (menuToggle)
+        void Phase()
+        {
+            switch (rp++)
             {
-                gc.BindOccupiedMenuSeat(OccupiedSeat());
-                SaveSnaps();
+                case 1:
+                    ic.ParseIni();
+                    gc.Setup(ic);
+                    // Setup turns thrust on for every cockpit. The occupied seat is the menu keyboard.
+                    // The remote in gc.Controller keeps its thrust.
+                    if (menuToggle || menuSeatHold)
+                        HoldMenuSeat();
+                    break;
+                case 2:
+                    SyncDockConnectors();
+                    RememberSyncedGroupIds();
+                    break;
+                case 3:
+                    gc.ReloadLCDs();
+                    if (menuToggle)
+                    {
+                        gc.BindOccupiedMenuSeat(OccupiedSeat());
+                        SaveSnaps();
+                    }
+                    break;
+                case 4:
+                    gc.ReloadH2Tanks().ReloadBatteries();
+                    if (gc.ErrorMessage.Length > 0)
+                    {
+                        rp = 6;
+                        break;
+                    }
+
+                    pc = new PhysicsContext(gc, stt, timeSinceLastRun);
+
+                    // Flight cached blocks. A static grid skips this even when low-fuel land is on.
+                    if (!GridIsStatic() && (ic.AllowFlightSystems || ic.AllowLowFuelLand))
+                    {
+                        if (!quiet)
+                            SoftAbort(gc);
+                        sb.LastCheckIsOnNatGrav = pc.Gravity > 0;
+                    }
+                    break;
+                case 5:
+                    // Dock cached blocks. Tag sync above already ran with Dock Mode off.
+                    if (ic.AllowDockMode)
+                        gc.ReloadConnectors()
+                            .ReloadTanks()
+                            .ReloadControlledBlocks(ic.DockGroupTag, ic.OverrideBlockTag);
+                    break;
+                default:
+                    if (gc.ErrorMessage.Length == 0)
+                    {
+                        if (ic.RenameSubgrids) RenameSubgrids.GetSubgridsAndRename(gc.GridTS, gc.Me.CubeGrid);
+                        if (ic.PaintSurfaces)
+                            gc.PaintAllScreens(ic);
+                    }
+
+                    knownGridStatic = GridIsStatic();
+                    ic.ApplySavedCommand(command, ref sb);
+                    tick = 0;
+                    rp = 0;
+                    RedrawSpriteLcds();
+                    break;
             }
+        }
 
-            if (gc.ErrorMessage.Length > 0)
+        // Every 100 ticks, never while docked: reload once after undock, when a cached thruster, gyro or
+        // controller was closed, and as a drift refresh about every 53 s. These wait for Idle.
+        // A destroyed active controller reloads at once.
+        void RefreshCheck()
+        {
+            if (isDocked)
             {
-                knownGridStatic = GridIsStatic();
+                wasDocked = true;
                 return;
             }
 
-            pc = new PhysicsContext(gc, stt, timeSinceLastRun);
-
-            // Flight cached blocks. A static grid skips this even when low-fuel land is on.
-            if (!GridIsStatic() && (ic.AllowFlightSystems || ic.AllowLowFuelLand))
+            if (wasDocked)
             {
-                SoftAbort(gc);
-
-                sb.LastCheckIsOnNatGrav = pc.Gravity > 0;
+                wasDocked = false;
+                stale = true;
             }
 
-            // Dock cached blocks. Tag sync above already ran with Dock Mode off.
-            if (ic.AllowDockMode)
-                gc.ReloadConnectors()
-                    .ReloadTanks()
-                    .ReloadControlledBlocks(ic.DockGroupTag, ic.OverrideBlockTag);
+            if (++drift >= 32)
+                stale = true;
 
-            if (ic.RenameSubgrids) RenameSubgrids.GetSubgridsAndRename(gc.GridTS, gc.Me.CubeGrid);
+            if (gc.Controller != null && gc.Controller.Closed)
+            {
+                Reload();
+                return;
+            }
 
-            if (ic.PaintSurfaces)
-                gc.PaintAllScreens(ic);
+            if (gc.Thrusters.Any(Hlp.D) || gc.Gyros.Any(Hlp.D) || gc.Controllers.Any(Hlp.D))
+                stale = true;
 
-            knownGridStatic = GridIsStatic();
+            if (stale && command.State == MainState.Idle && currentOverride == 0 && !dockWarning && !menuToggle)
+                Reload(true);
         }
 
         double currentOverride = 0.0;   // 0..1 forward thrust command
