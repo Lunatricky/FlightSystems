@@ -168,7 +168,7 @@ namespace IngameScript
                     textModeEcho = ic.TextPanels ? "Text" : "Sprites";
                     Echo(textModeEcho);
                 }
-                else if (argument == "fs menu") // toolbar: FS menu (Main lowercases the argument)
+                else if (argument == "fs menu" || argument == "menu") // toolbar: FS menu (Main lowercases the argument)
                 {
                     if (!menuToggle)
                     {
