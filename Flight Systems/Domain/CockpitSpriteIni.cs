@@ -52,7 +52,9 @@ namespace IngameScript.Domain
             if (hasMenu)
                 changed |= snapshot.ReadAndDetectChange(ini, Section, MENU, LcdMenu ?? "");
 
-            block.CustomData = ini.ToString();
+            var iniText = ini.ToString();
+            if (iniText != block.CustomData)
+                block.CustomData = iniText;
             return changed;
         }
 

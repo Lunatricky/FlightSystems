@@ -42,7 +42,6 @@ namespace IngameScript.Domain
 
         ShipType shipType;
 
-        List<IMyTerminalBlock> unfilteredBlocks = new List<IMyTerminalBlock>();
         List<IMyFunctionalBlock> controlledBlocks = new List<IMyFunctionalBlock>(),
             controlledToolBlocks = new List<IMyFunctionalBlock>();
         List<IMyShipConnector> connectors = new List<IMyShipConnector>();
@@ -104,6 +103,9 @@ namespace IngameScript.Domain
             Controller = null;
 
             Thrusters.Clear();
+            ionThrusters.Clear();
+            atmoThrusters.Clear();
+            hydroThrusters.Clear();
             Gyros.Clear();
             Gears.Clear();
             cameras.Clear();
@@ -171,8 +173,6 @@ namespace IngameScript.Domain
                     Antennas.Add(antenna);
                     if (Hlp.E(antenna.HudText)) antenna.HudText = GridName;
                 }
-                else
-                    unfilteredBlocks.Add(block);
             }
 
             if (Controller == null)
@@ -673,7 +673,7 @@ namespace IngameScript.Domain
             {
                 foreach (var battery in Batteries)
                 {
-                    if (!battery.Closed && battery.CustomName.ToLower().Contains(backupTag.ToLower()))
+                    if (!Hlp.D(battery) && battery.CustomName.ToLower().Contains(backupTag.ToLower()))
                     {
                         BackupBattery = battery;
                         break;

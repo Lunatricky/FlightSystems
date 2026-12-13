@@ -49,8 +49,7 @@ namespace IngameScript
             dockLatch,
             autoDockSuppress,
             suppressSawUnsafe;
-        List<IMyLandingGear> constructGears = new List<IMyLandingGear>(),
-            dockTriggerGroup = new List<IMyLandingGear>();
+        List<IMyLandingGear> dockTriggerGroup = new List<IMyLandingGear>();
         List<IMyShipConnector> constructConnectors = new List<IMyShipConnector>(),
             dockTriggerConnectors = new List<IMyShipConnector>(),
             landingPadConnectors = new List<IMyShipConnector>(),
@@ -431,7 +430,7 @@ namespace IngameScript
             else
                 gc.Me.CubeGrid.CustomName = gc.ShipType.ToString();
 
-            if (hasIniChanged || gc.Controller == null || gc.Controller.Closed)
+            if (hasIniChanged || Hlp.D(gc.Controller))
             {
                 if (!ic.AllowDockMode && !dockLatch)
                 {
@@ -1480,7 +1479,6 @@ namespace IngameScript
             // The remote in gc.Controller keeps its thrust.
             if (menuToggle || menuSeatHold)
                 HoldMenuSeat();
-            SyncDockTriggerGears();
             SyncDockConnectors();
             RememberSyncedGroupIds();
 
@@ -2151,24 +2149,7 @@ namespace IngameScript
 
         string gearLockNote;
 
-        void SyncDockTriggerGears()
-        {
-            if (gc == null || gc.GridTS == null || ic == null)
-                return;
-
-            string current = ic.DockTriggerTag ?? "", pad = ic.LandingPadTag ?? "";
-
-            // Group membership is not written onto the gear. A menu tag stays when the gear leaves the group.
-            gc.GetSameConstructBlocks(constructGears, "");
-            for (int i = 0; i < constructGears.Count; i++)
-            {
-                var gear = constructGears[i];
-                if (Hlp.D(gear))
-                    continue;
-            }
-        }
-
-        // Previous tag is still the Restore value. ReloadGridContext writes Restore once after gears and connectors.
+        // Previous tag is still the Restore value. The reload writes Restore once after gears and connectors.
         void SyncDockConnectors()
         {
             if (gc == null || gc.GridTS == null || ic == null)
@@ -2209,7 +2190,6 @@ namespace IngameScript
                 && SameIds(lastPadConnectorIds, samplePadConnectorIds))
                 return;
 
-            SyncDockTriggerGears();
             SyncDockConnectors();
             RememberSyncedGroupIds();
         }
@@ -2291,7 +2271,7 @@ namespace IngameScript
         // Own grid only. A rotor or hinge arm is not this grid, so it keeps whatever the player wrote.
         void WriteOwnConnectorStatic()
         {
-            if (gc.Me == null || gc.Me.CubeGrid == null || gc.Me.CubeGrid.Closed)
+            if (gc.Me == null || Hlp.D(gc.Me.CubeGrid))
                 return;
 
             var on = gc.Me.CubeGrid.IsStatic;
@@ -2307,7 +2287,7 @@ namespace IngameScript
 
         bool GridIsStatic()
         {
-            return gc != null && gc.Me != null && gc.Me.CubeGrid != null && !gc.Me.CubeGrid.Closed && gc.Me.CubeGrid.IsStatic;
+            return gc != null && gc.Me != null && !Hlp.D(gc.Me.CubeGrid) && gc.Me.CubeGrid.IsStatic;
         }
 
         bool GearIgnored(IMyLandingGear gear)
@@ -2361,7 +2341,7 @@ namespace IngameScript
         {
             IMyShipConnector other = null;
             foreach (var c in gc.Connectors)
-                if (!c.Closed && c.Status == MyShipConnectorStatus.Connected && c.OtherConnector != null)
+                if (!Hlp.D(c) && c.Status == MyShipConnectorStatus.Connected && c.OtherConnector != null)
                     other = c.OtherConnector;
             var id = other == null ? 0 : other.EntityId;
             if (id == gpsDockId)

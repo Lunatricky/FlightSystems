@@ -949,7 +949,7 @@ namespace IngameScript.Domain
 
         public bool CreateGpsHere(GridContext grid)
         {
-            if (grid == null || grid.Controller == null || grid.Controller.Closed)
+            if (grid == null || Hlp.D(grid.Controller))
                 return false;
             return AddGps(grid.Controller.GetPosition(), gps.NextMarkName());
         }
