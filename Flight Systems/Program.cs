@@ -22,58 +22,57 @@ namespace IngameScript
 
         Command command;
         MenuScreens menuHud;
-        Sprites hudStack1;
-        Sprites hudStack2;
-        Sprites menuStack;
+        Sprites hudStack1,
+            hudStack2,
+            menuStack;
 
-        int inputLock = 0;
-        int tickSplit = 3;
-        int tick;
-        int tickCount;
+        int inputLock = 0,
+            tickSplit = 3,
+            tick,
+            tickCount;
         double timeSinceLastRun;
 
         //Dock Mode
-        bool isDocked;
-        bool isDockMode;
-        bool lastDockMode;
-        bool anyConnected;
-        int connectorSafePasses;
-        int connectorSafeMisses;
-        bool knownGridStatic;
-        bool dockWarning;
-        int dockWarningTicks;
-        int dockWarningRow = 1;
-        int dockPressCount;
-        int ticksSinceDockPress;
-        bool dockSeatsHeld;
-        bool dockLatch;
-        bool autoDockSuppress;
-        bool suppressSawUnsafe;
-        readonly List<IMyLandingGear> constructGears = new List<IMyLandingGear>();
-        readonly List<IMyLandingGear> dockTriggerGroup = new List<IMyLandingGear>();
-        readonly List<IMyShipConnector> constructConnectors = new List<IMyShipConnector>();
-        readonly List<IMyShipConnector> dockTriggerConnectors = new List<IMyShipConnector>();
-        readonly List<IMyShipConnector> landingPadConnectors = new List<IMyShipConnector>();
-        readonly List<IMyShipConnector> ownGridConnectors = new List<IMyShipConnector>();
-        readonly List<long> lastTriggerGearIds = new List<long>();
-        readonly List<long> lastTriggerConnectorIds = new List<long>();
-        readonly List<long> lastPadConnectorIds = new List<long>();
-        readonly List<long> sampleTriggerGearIds = new List<long>();
-        readonly List<long> sampleTriggerConnectorIds = new List<long>();
-        readonly List<long> samplePadConnectorIds = new List<long>();
+        bool isDocked,
+            isDockMode,
+            lastDockMode,
+            dockSynced,
+            anyConnected;
+        int connectorSafePasses,
+            connectorSafeMisses,
+            dockChecks;
+        bool knownGridStatic,
+            dockWarning;
+        int dockWarningTicks,
+            dockWarningRow = 1,
+            dockPressCount,
+            ticksSinceDockPress;
+        bool dockSeatsHeld,
+            dockLatch,
+            autoDockSuppress,
+            suppressSawUnsafe;
+        List<IMyLandingGear> dockTriggerGroup = new List<IMyLandingGear>();
+        List<IMyShipConnector> constructConnectors = new List<IMyShipConnector>(),
+            dockTriggerConnectors = new List<IMyShipConnector>(),
+            landingPadConnectors = new List<IMyShipConnector>(),
+            ownGridConnectors = new List<IMyShipConnector>();
+        List<long> lastTriggerGearIds = new List<long>(),
+            lastTriggerConnectorIds = new List<long>(),
+            lastPadConnectorIds = new List<long>(),
+            sampleTriggerGearIds = new List<long>(),
+            sampleTriggerConnectorIds = new List<long>(),
+            samplePadConnectorIds = new List<long>();
         int groupSyncTicks;
-        bool menuToggle;
-        bool menuIsLocked;
-        bool menuSeatHold;
+        bool menuToggle,
+            menuIsLocked,
+            menuSeatHold;
+        int seatHoldKeys;
         string textModeEcho;
 
         double planetRadius = 0;
-        bool homeHold;
-        bool homeTried;
-        Vector3D homeAt;
         bool haveFall;
-        double fallAlt;
-        double fallDecel;
+        double fallAlt,
+            fallDecel;
 
         SystemBools sb;
 
@@ -94,26 +93,30 @@ namespace IngameScript
             hudStack2 = new Sprites(ic);
             menuStack = new Sprites(ic);
 
-            CheckIni();
+            gc.Snaps = new SurfaceSnap();
+            gc.Snaps.Load(Storage);
+            gc.ReleaseBorrowed();
+            SaveSnaps();
 
-            if (gc.LcdsMenu.Count > 0) menuHud.FlightSystemIdle(ic, gc, sb);
+            rp = 1;
         }
 
         public void Main(string argument)
         {
+            argument = argument.Trim().ToLowerInvariant();
             Sprites.NoteSpriteTick();
 
             // Stop at 121 so a long idle cannot wrap the gap back into the 120-tick window.
             if (dockPressCount > 0 && ticksSinceDockPress <= 120)
                 ticksSinceDockPress++;
 
-            if (!string.IsNullOrEmpty(argument))
+            if (!Hlp.E(argument))
             {
-                foreach (string param in ic.IniParamList)
+                foreach (var param in ic.IniParamList)
                 {
                     if (argument.Contains(param))
                     {
-                        var parts = argument.Trim().Split(
+                        var parts = argument.Split(
                             new[] { ':' },
                             StringSplitOptions.RemoveEmptyEntries
                         );
@@ -149,41 +152,75 @@ namespace IngameScript
                     }
                 }
 
-                string dockArg = argument.Trim().ToLowerInvariant();
-                if (dockArg == "dock" || dockArg == "dock confirm" || dockArg == "dock cancel")
+                if (argument == "dock" || argument == "dock confirm" || argument == "dock cancel")
                 {
-                    if (dockArg == "dock")
+                    if (argument == "dock")
                         OnDock();
-                    else if (dockArg == "dock confirm")
+                    else if (argument == "dock confirm")
                         OnDockConfirm();
                     else
                         CancelDockWarning();
                 }
-                else if (dockArg == "text")
+                else if (argument == "text")
                 {
                     ic.TextPanels = !ic.TextPanels;
                     textModeEcho = ic.TextPanels ? "Text" : "Sprites";
                     Echo(textModeEcho);
                 }
-                else if (argument.ToLowerInvariant() == "menu" && (gc.Cockpits.Count > 1 || isDocked))
+                else if (argument == "fs menu" || argument == "menu") // toolbar: FS menu (Main lowercases the argument)
                 {
-                    menuToggle = !menuToggle;
-
-                    if (menuToggle)
+                    if (!menuToggle)
                     {
-                        menuSeatHold = false;
-                        menuHud.ShowHome();
-                        HoldMenuSeat();
+                        // Occupied seat only. A missing [Flight Systems] Menu key is written as -1 (auto).
+                        // Original gate: another cockpit (or docked) so a spare can stay MainCockpit for scripts/dampeners.
+                        if (!PlayerInSeat())
+                        {
+                            Echo("FS menu: sit in a cockpit or seat");
+                        }
+                        else if (!(gc.Cockpits.Count > 1 || isDocked))
+                        {
+                            Echo("FS menu: need another cockpit (or dock) so scripts keep ship control");
+                        }
+                        else
+                        {
+                            menuToggle = true;
+                            menuSeatHold = false;
+                            menuHud.ShowHome();
+                            CockpitSpriteIni.EnsureMenuAuto(OccupiedSeat());
+                            gc.BindOccupiedMenuSeat(OccupiedSeat());
+                            SaveSnaps();
+                            HoldMenuSeat();
+                        }
                     }
                     else
                     {
+                        menuToggle = false;
                         menuHud.ReleaseScreenMarker();
                         menuSeatHold = false;
                         pi.ResetControllers(gc.Controllers);
+                        gc.ReleaseBorrowed();
+                        SaveSnaps();
+                        gc.ReloadLCDs();
                     }
                 }
-                else command = new Command(argument);
+                else if (!DroppedArg(argument))
+                    command = new Command(argument);
             }
+
+            if (lastP > 0)
+            {
+                rl += "P" + lastP + ":" + Runtime.LastRunTimeMs.ToString("F1") + "ms " + lastI + "i\n";
+                lastP = 0;
+            }
+
+            if (rp > 0)
+            {
+                Phase();
+                Echo(rl);
+                return;
+            }
+
+            CloseMenuIfSeatEmpty();
 
             inputLock++;
             if (inputLock > 10)
@@ -193,6 +230,10 @@ namespace IngameScript
             }
 
             ReleaseMenuSeatHold();
+
+            // Keep the hold every tick while the menu or the key hold owns the seat (same as TargetControl).
+            if (menuToggle || menuSeatHold)
+                HoldMenuSeat();
 
             if (dockWarning)
             {
@@ -221,13 +262,13 @@ namespace IngameScript
                     RefreshHudLines();
                     if (menuHud.ShouldClose(ic))
                     {
-                        CloseMenuFromSpace();
+                        CloseMenuFromC();
                         menuHud.FlightSystemIdle(ic, gc, sb, menuStack);
                         // menuToggle is false now. Rebind so the shared panel is the flight HUD, not the idle list.
                         RefreshHudLines();
                         Sprites.PaintHud();
                         task = Task.ResetControllers;
-                        Echo(GetRuntimeInfo());
+                        Echo(rl + GetRuntimeInfo());
                         return;
                     }
 
@@ -246,9 +287,7 @@ namespace IngameScript
             }
 
             if (!menuToggle && ic.AnalogThrotle && command.State == MainState.Idle)
-            {
                 AnalogThrust();
-            }
 
             tickCount++;
             groupSyncTicks++;
@@ -256,25 +295,27 @@ namespace IngameScript
             {
                 groupSyncTicks = 0;
                 SyncDockGroupsIfChanged();
+                RefreshCheck();
             }
             if (tickCount % 50 == 1)
             {
                 // Station and ship write different connector ini. Do not wait for the 500-tick parse.
-                bool gridStatic = GridIsStatic();
+                var gridStatic = GridIsStatic();
                 if (gridStatic != knownGridStatic)
                 {
                     ic.ParseIni();
-                    ReloadGridContext(gc, ic);
+                    Reload();
                     gridStatic = GridIsStatic();
                 }
 
                 anyConnected = gc.IsAnyConnectorConnected();
+                SaveDockGps();
                 // Two connector passes to enter. One failed read does not dock and does not undock.
                 // A locked gear whose line matches Dock Trigger Tag joins connectorOpen as one hold.
-                bool connectorOpen = ConnectorSafeToDock();
-                bool gearDock = GearDocking();
-                bool held = connectorOpen || gearDock;
-                bool connectorSafe = ic.AllowDockMode && !gridStatic && connectorOpen;
+                if (dockChecks < 3) dockChecks++;
+                bool connectorOpen = ConnectorSafeToDock(), gearDock = GearDocking();
+                var held = connectorOpen || gearDock;
+                var connectorSafe = ic.AllowDockMode && !gridStatic && connectorOpen;
                 if (connectorSafe)
                 {
                     connectorSafeMisses = 0;
@@ -311,10 +352,22 @@ namespace IngameScript
                 else
                     isDocked = connectorSafePasses >= 2 || gearDock;
                 task = Task.IsDocked;
-                Echo(GetRuntimeInfo());
+                Echo(rl + GetRuntimeInfo());
                 return;
             }
 
+            // After a recompile the dock flags start false, so an undocked ship whose tanks are still in
+            // stockpile never sees a dock-mode change. Apply it once, off the dock-check tick. A docked ship
+            // gets its change from the dock-mode transition below.
+            if (tickCount % 50 == 11 && !dockSynced && ic.AllowDockMode && (isDocked || dockChecks >= 3 && connectorSafePasses != 1))
+            {
+                dockSynced = true;
+                if (!isDocked)
+                {
+                    DockToggle(gc, false, anyConnected);
+                    lastDockMode = isDockMode;
+                }
+            }
             if (tickCount % 50 == 2 && !IsShipControlled())
                 DrawFlightLcds();
 
@@ -336,7 +389,7 @@ namespace IngameScript
 
             if (isDockMode)
             {
-                Echo(GetRuntimeInfo());
+                Echo(rl + GetRuntimeInfo());
                 return;
             }
 
@@ -344,6 +397,11 @@ namespace IngameScript
             {
                 ic.SaveCommand(command);
                 Echo("ErrorMessage: \n" + gc.ErrorMessage.ToString());
+                if (tickCount > 500)
+                {
+                    tickCount = 0;
+                    Reload();
+                }
                 return;
             }
 
@@ -354,7 +412,7 @@ namespace IngameScript
                 if (CheckIni())
                 {
                     task = Task.CheckIni;
-                    Echo(GetRuntimeInfo());
+                    Echo(rl + GetRuntimeInfo());
                     return;
                 }
 
@@ -368,13 +426,7 @@ namespace IngameScript
             {
                 case 0:
                     task = Task.PhysicsUpdate;
-                    Vector3D aimAt = command.Param.TargetCoordinates;
-                    if (command.State == MainState.Gps)
-                    {
-                        Vector3D moved;
-                        if (HomeAim(gc, aimAt, out moved))
-                            aimAt = moved;
-                    }
+                    var aimAt = command.Param.TargetCoordinates;
                     pc.NewRun(timeSinceLastRun, aimAt, command);
                     break;
                 case 1:
@@ -391,12 +443,12 @@ namespace IngameScript
 
             tick++;
 
-            Echo(GetRuntimeInfo());
+            Echo(rl + GetRuntimeInfo());
         }
 
         private bool IsShipControlled()
         {
-            foreach (IMyShipController controller in gc.Controllers)
+            foreach (var controller in gc.Controllers)
             {
                 if (controller.IsUnderControl) return true;
             }
@@ -407,18 +459,14 @@ namespace IngameScript
         {
             tickCount = 0;
 
-            bool hasIniChanged = ic.ParseIni();
+            var hasIniChanged = ic.ParseIni();
 
-            if (!string.IsNullOrWhiteSpace(gc.GridName) && !gc.GridName.Contains(" Grid "))
-            {
+            if (!Hlp.W(gc.GridName) && !gc.GridName.Contains(" Grid "))
                 gc.Me.CubeGrid.CustomName = gc.GridName;
-            }
             else
-            {
                 gc.Me.CubeGrid.CustomName = gc.ShipType.ToString();
-            }
 
-            if (hasIniChanged || gc.Controller == null || gc.Controller.Closed)
+            if (hasIniChanged || Hlp.D(gc.Controller))
             {
                 if (!ic.AllowDockMode && !dockLatch)
                 {
@@ -426,10 +474,7 @@ namespace IngameScript
                     DockToggle(gc, false);
                     lastDockMode = isDockMode;
                 }
-                ReloadGridContext(gc, ic);
-                ic.ApplySavedCommand(command, ref sb);
-                tick = 0;
-                RedrawSpriteLcds();
+                Reload();
                 return true;
             }
 
@@ -438,6 +483,11 @@ namespace IngameScript
             if (gc.SyncTaggedCockpitIni())
             {
                 gc.ReloadLCDs();
+                if (menuToggle)
+                {
+                    gc.BindOccupiedMenuSeat(OccupiedSeat());
+                    SaveSnaps();
+                }
                 RedrawSpriteLcds();
                 return true;
             }
@@ -456,7 +506,7 @@ namespace IngameScript
             }
 
             Lcd1Display.Fill(hudStack1, ic, gc, pc, command);
-            Lcd2Display.Fill(hudStack2, pc, command, sb);
+            Lcd2Display.Fill(hudStack2, pc, command, sb, isDockMode);
             Sprites.BindFlight(gc.Lcds1, gc.Lcds2, gc.LcdsMenu, menuToggle, hudStack1, hudStack2, menuStack);
         }
 
@@ -488,18 +538,14 @@ namespace IngameScript
 
             if (pi.W())
             {
-                foreach (IMyThrust t in gc.ForwardThrusters)
-                {
+                foreach (var t in gc.ForwardThrusters)
                     t.ThrustOverridePercentage = t.ThrustOverridePercentage + 0.01f;
-                }
             }
 
             if (pi.S())
             {
-                foreach (IMyThrust t in gc.ForwardThrusters)
-                {
+                foreach (var t in gc.ForwardThrusters)
                     t.ThrustOverridePercentage = t.ThrustOverridePercentage - 0.01f;
-                }
             }
 
             // No W/S this tick leaves the last override. Abort is what clears it.
@@ -507,11 +553,11 @@ namespace IngameScript
             else gc.ResetThrusters(gc.BreakingThrusters);
         }
 
-        double TickCounter;
-        double MaxRuntime;
-        double MaxInstruction;
-        double RunTimeSum;
-        double InstructionSum;
+        double TickCounter,
+            MaxRuntime,
+            MaxInstruction,
+            RunTimeSum,
+            InstructionSum;
         int SumCounter;
         string maxTask;
 
@@ -523,7 +569,7 @@ namespace IngameScript
                 SumCounter = 0;
             }
 
-            double lastRunTimeMs = Runtime.LastRunTimeMs;
+            var lastRunTimeMs = Runtime.LastRunTimeMs;
             double currentInstructions = Runtime.CurrentInstructionCount;
 
             RunTimeSum += lastRunTimeMs;
@@ -539,17 +585,16 @@ namespace IngameScript
             if (currentInstructions > MaxInstruction)
                 MaxInstruction = currentInstructions;
 
-            double avgRuntime = RunTimeSum / SumCounter;
-            double avgInstructions = InstructionSum / SumCounter;
+            double avgRuntime = RunTimeSum / SumCounter, avgInstructions = InstructionSum / SumCounter;
 
             ic.SaveCommand(command);
-            string report = $"Local Max\nTask: {maxTask}\nRuntime: {MaxRuntime} Ms\nInstructions: {MaxInstruction} Ms\n\nAverage\nRuntime: {avgRuntime:F4} Ms\nInstructions: {avgInstructions:0}";
+            var report = $"Local Max\nTask: {maxTask}\nRuntime: {MaxRuntime} Ms\nInstructions: {MaxInstruction}\n\nAverage\nRuntime: {avgRuntime:F4} Ms\nInstructions: {avgInstructions:0}";
             if (gearLockNote != null)
                 report = report + "\n" + gearLockNote;
             if (textModeEcho != null)
                 report = report + "\n" + textModeEcho;
-            if (ic.WarnEcho != null)
-                report = report + ic.WarnEcho;
+            if (ic.BadCustomData)
+                report = report + "\nBad custom data";
             return report;
         }
 
@@ -561,7 +606,7 @@ namespace IngameScript
                 gc.Antennas.ForEach(b => { if (b != null) b.Enabled = false; });
                 if (gc.Antennas.Count > 0)
                 {
-                    var firstValid = gc.Antennas.FirstOrDefault(b => b != null && !b.Closed);
+                    var firstValid = gc.Antennas.FirstOrDefault(b => !Hlp.D(b));
                     if (firstValid != null) firstValid.Enabled = true;
                 }
             }
@@ -570,24 +615,22 @@ namespace IngameScript
             if (GridIsStatic())
             {
                 if (command.State == MainState.Reload)
-                    ReloadGridContext(gc, ic);
+                    Reload();
                 else if (command.State == MainState.Abort)
                     AbortShipContext(gc);
                 return;
             }
 
-            var allowedStates = new[] { MainState.CNav, MainState.Cruise, MainState.Orbit, MainState.Glide, MainState.Land, MainState.SBurn, MainState.Gps };
+            var allowedStates = new[] { MainState.CNav, MainState.Cruise, MainState.Orbit, MainState.Land, MainState.Gps };
 
             if (!ic.AllowFlightSystems && allowedStates.Contains(command.State))
-            {
                 return;
-            }
 
             ic.SaveCommand(command);
-            if (gc.Controller == null || gc.Controller.Closed)
+            if (Hlp.D(gc.Controller))
             {
                 if (command.State == MainState.Reload)
-                    ReloadGridContext(gc, ic);
+                    Reload();
                 else if (command.State == MainState.Abort)
                     AbortShipContext(gc);
                 return;
@@ -598,13 +641,9 @@ namespace IngameScript
             if (ic.AllowLowFuelLand && pc.Gravity > 0)
             {
                 if (pc.H2Cache.Percent < ic.MinimumAcceptedFuel && gc.Controller.GetNaturalGravity().Length() / 9.81 > 0.75)
-                {
                     command.State = MainState.Land;
-                }
                 else if (pc.H2Cache.Percent < ic.MinimumAcceptedFuel && gc.Controller.GetNaturalGravity().Length() / 9.81 < 0.75)
-                {
                     command.State = MainState.Orbit;
-                }
             }
 
             // Stop cruise control when leaves gravity well
@@ -618,7 +657,7 @@ namespace IngameScript
             switch (command.State)
             {
                 case MainState.Reload:
-                    ReloadGridContext(gc, ic);
+                    Reload();
                     break;
                 case MainState.Abort:
                     AbortShipContext(gc);
@@ -630,10 +669,6 @@ namespace IngameScript
                 case MainState.Orbit:
                     gc.Controller.DampenersOverride = true;
                     OrbitStateSwitch(gc, ic, command);
-                    break;
-                case MainState.Glide:
-                    gc.Controller.DampenersOverride = true;
-                    GlideStateSwitch(gc, ic, command);
                     break;
                 case MainState.CNav: // Circumnavigation
                     if (pc.Gravity > 0)
@@ -656,11 +691,13 @@ namespace IngameScript
                     if (command.Param.AutoLandState == AutoLandState.Idle) command.Param.AutoLandState = AutoLandState.Align;
                     AutoLandStateSwitch(gc, command);
                     break;
-                case MainState.SBurn: // Suicide Burn
-                    if (command.Param.AutoLandState == AutoLandState.Idle) command.Param.AutoLandState = AutoLandState.Align;
-                    SBurnStateSwitch(gc, command);
-                    break;
             }
+        }
+
+        static bool DroppedArg(string argument)
+        {
+            var cmd = argument.Trim().ToLowerInvariant();
+            return cmd == "glide" || cmd == "sburn" || cmd.StartsWith("glide ") || cmd.StartsWith("sburn ");
         }
 
         private void DockToggle(GridContext gc, bool isDocked, bool anyConnected = false)
@@ -668,13 +705,9 @@ namespace IngameScript
             gc.SetBlocks(!isDocked, out isDockMode);
             gc.StockpileTanks(isDocked);
             if (anyConnected)
-            {
                 gc.ChargeBatteries();
-            }
             else
-            {
                 gc.AutoBatteries();
-            }
         }
 
         void OnDock()
@@ -736,8 +769,7 @@ namespace IngameScript
         {
             if (dockSeatsHeld || gc.Cockpits.Count <= 1 || !CockpitOccupied())
                 return;
-            pi.OcupiedController(gc.Controllers);
-            pi.PrepareController();
+            pi.HoldSeat(gc.Controllers);
             dockSeatsHeld = true;
         }
 
@@ -746,9 +778,14 @@ namespace IngameScript
             if (!dockSeatsHeld)
                 return;
             dockSeatsHeld = false;
-            // Menu or a Space close still owns the seat. Resetting here would thrust up.
+            // Menu or a key close still owns the seat. Resetting here would thrust up.
             if (menuToggle || menuSeatHold)
                 return;
+            if (ControlHeld())
+            {
+                BeginSeatHold();
+                return;
+            }
             pi.ResetControllers(gc.Controllers);
         }
 
@@ -831,12 +868,51 @@ namespace IngameScript
             }
         }
 
+
+        IMyShipController OccupiedSeat()
+        {
+            for (int i = 0; i < gc.Controllers.Count; i++)
+            {
+                var seat = gc.Controllers[i];
+                if (!Hlp.D(seat) && seat.IsUnderControl)
+                    return seat;
+            }
+            return null;
+        }
+
+        bool PlayerInSeat() { return OccupiedSeat() != null; }
+
+        bool PlayerInCockpit()
+        {
+            for (int i = 0; i < gc.Cockpits.Count; i++)
+            {
+                var seat = gc.Cockpits[i];
+                if (!Hlp.D(seat) && seat.IsUnderControl)
+                    return true;
+            }
+            return false;
+        }
+
+        void CloseMenuIfSeatEmpty()
+        {
+            if (!menuToggle || PlayerInSeat())
+                return;
+            menuHud.ReleaseScreenMarker();
+            menuToggle = false;
+            menuSeatHold = false;
+            seatHoldKeys = 0;
+            pi.ResetControllers(gc.Controllers);
+            gc.ReleaseBorrowed();
+            SaveSnaps();
+            gc.ReloadLCDs();
+        }
+
         bool CockpitOccupied()
         {
             for (int i = 0; i < gc.Controllers.Count; i++)
             {
-                IMyShipController seat = gc.Controllers[i];
-                if (seat != null && !seat.Closed && seat.IsUnderControl)
+                var seat = gc.Controllers[i];
+                if (!Hlp.D(seat) && seat.IsUnderControl)
                     return true;
             }
             return false;
@@ -892,7 +968,7 @@ namespace IngameScript
 
         void CruiseControlStateSwitch(GridContext gc, IniContext ic, Command command)
         {
-            double CruiseSpeed = (command.Param.Number > 0 ? command.Param.Number : ic.CruiseSpeed);
+            var CruiseSpeed = (command.Param.Number > 0 ? command.Param.Number : ic.CruiseSpeed);
 
             switch (command.Param.Step)
             {
@@ -910,7 +986,7 @@ namespace IngameScript
 
         void OrbitStateSwitch(GridContext gc, IniContext ic, Command command)
         {
-            double CruiseSpeed = (command.Param.Number > 0 ? command.Param.Number : ic.CruiseSpeed);
+            var CruiseSpeed = (command.Param.Number > 0 ? command.Param.Number : ic.CruiseSpeed);
 
             switch (command.Param.Step)
             {
@@ -945,32 +1021,9 @@ namespace IngameScript
             }
         }
 
-        void GlideStateSwitch(GridContext gc, IniContext ic, Command command)
-        {
-            double CruiseSpeed = (command.Param.Number > 0 ? command.Param.Number : ic.CruiseSpeed);
-
-            switch (command.Param.Step)
-            {
-                case Step.Toggle:
-                    ToggleCommand(gc, command);
-                    break;
-                case Step.On:
-                    CruiseControl(CruiseSpeed, timeSinceLastRun);
-                    if (pc.Gravity > 0 && pc.GroundLevel < ic.SafeAltitude + pc.StopYDist)
-                    {
-                        AbortShipContext(gc);
-                        command.State = MainState.Land;
-                    }
-                    break;
-                case Step.Off:
-                    AbortShipContext(gc);
-                    break;
-            }
-        }
-
         void CircumNavigateStateSwitch(GridContext gc, IniContext ic, Command command)
         {
-            double CruiseSpeed = (command.Param.Number > 0 ? command.Param.Number : ic.CruiseSpeed);
+            var CruiseSpeed = (command.Param.Number > 0 ? command.Param.Number : ic.CruiseSpeed);
             switch (command.Param.Step)
             {
                 case Step.Toggle:
@@ -1018,27 +1071,10 @@ namespace IngameScript
             }
         }
 
-        // Moved point is where the remote must sit for the tagged connector to be on the GPS. Not saved.
-        bool HomeAim(GridContext grid, Vector3D gps, out Vector3D at)
-        {
-            at = gps;
-            if (grid == null || grid.Controller == null)
-                return false;
-            IMyShipConnector home = IniContext.HomeConnector(grid);
-            if (home == null)
-                return false;
-            at = gps + grid.Controller.GetPosition() - home.GetPosition();
-            return true;
-        }
-
         void GPSStateSwitch(GridContext gc, IniContext ic, Command command)
         {
-            Vector3D gps = command.Param.TargetCoordinates;
-            Vector3D at;
-            bool home = HomeAim(gc, gps, out at);
-            double reach = ic.DistanceToGPS + pc.StopZDist;
-            if (home)
-                reach = pc.StopZDist;
+            var gps = command.Param.TargetCoordinates;
+            var reach = ic.DistanceToGPS + pc.StopZDist;
 
             switch (command.Param.Step)
             {
@@ -1049,19 +1085,19 @@ namespace IngameScript
                 case Step.On:
                     if (pc.Gravity == 0)
                     {
-                        Vector3D fwd = gc.Controller.WorldMatrix.Forward;
-                        if (home)
-                        {
-                            IMyShipConnector tagged = IniContext.HomeConnector(gc);
-                            if (tagged != null)
-                                fwd = tagged.WorldMatrix.Forward;
-                        }
-                        if (VectorAlignedOverride(gc, fwd, false, gc.Controller.GetPosition() - at))
-                            command.Param.Step = Step.Cruise;
+                        if (ReachedGps(gc, command, reach))
+                            return;
+                        if (AimAtGps(gc, gps))
+                            CruiseControl(ic.CruiseSpeed, timeSinceLastRun);
+                        else
+                            ReleaseForwardBurn(gc);
                     }
-                    else if (GravityAlignedOverride(gc))
+                    else
                     {
-                        command.Param.Step = Step.AimToGPS;
+                        if (currentOverride != 0 || currentBrake != 0)
+                            ReleaseForwardBurn(gc);
+                        if (GravityAlignedOverride(gc))
+                            command.Param.Step = Step.AimToGPS;
                     }
                     break;
 
@@ -1085,24 +1121,19 @@ namespace IngameScript
                     break;
 
                 case Step.Cruise:
-                    if (sb.GpsToggle && pc.DistanceToGPS < reach)
-                    {
-                        AbortShipContext(gc);
-                        if (pc.Gravity > 0)
-                        {
-                            command.State = MainState.Land;
-                            sb.GpsToggle = false;
-                            previousRate = PREV_RATE;
-                            if (home)
-                            {
-                                homeHold = true;
-                                homeAt = gps;
-                            }
-                        }
+                    if (ReachedGps(gc, command, reach))
                         return;
+
+                    if (pc.Gravity == 0)
+                    {
+                        if (AimAtGps(gc, gps))
+                            CruiseControl(ic.CruiseSpeed, timeSinceLastRun);
+                        else
+                            ReleaseForwardBurn(gc);
+                        break;
                     }
 
-                    if (pc.GroundLevel < ic.SafeAltitude)
+                    if (pc.Gravity > 0 && pc.GroundLevel < ic.SafeAltitude)
                     {
                         SoftAbort(gc);
                         command.Param.Step = Step.Preclimb;
@@ -1119,11 +1150,8 @@ namespace IngameScript
                     break;
 
                 case Step.Orbit:
-                    if (sb.GpsToggle && pc.DistanceToGPS < reach)
-                    {
-                        SoftAbort(gc);
+                    if (ReachedGps(gc, command, reach))
                         return;
-                    }
                     if (pc.Gravity == 0)
                     {
                         gc.ResetThrusters(gc.ForwardThrusters);
@@ -1141,15 +1169,21 @@ namespace IngameScript
                     break;
 
                 case Step.Preclimb:
+                    if (LeaveClimbForSpace(gc, command))
+                        break;
                     if (GravityAlignedOverride(gc, pc.ForwardVelocity == 0))
                         BeginClimbOrLift(gc, command);
                     break;
 
                 case Step.Lift:
+                    if (LeaveClimbForSpace(gc, command))
+                        break;
                     LiftClearance(gc, command);
                     break;
 
                 case Step.Climb:
+                    if (LeaveClimbForSpace(gc, command))
+                        break;
                     if (pc.Gravity > 0 && ForwardTerrainClose(gc, ic.CruiseSpeed))
                         ArmClimbBoost();
                     if (pc.GroundLevel > ic.SafeAltitude && !climbBoost && !rayBlocksLevel)
@@ -1165,14 +1199,12 @@ namespace IngameScript
             }
         }
 
-        const double ClearanceLiftRate = 8;
-        const double RayLookCap = 2000;
-        const double RayMinCast = 20;
-        int lastRayTick = -10;
-        int rayCacheTick = -1;
-        bool rayDidScan;
-        bool rayHitClose;
-        bool rayBlocksLevel;
+        const double             RayLookCap = 2000;
+        int lastRayTick = -10,
+            rayCacheTick = -1;
+        bool rayDidScan,
+            rayHitClose,
+            rayBlocksLevel;
         int lastDownTick = -10;
         bool downHave;
         Vector3D downPoint;
@@ -1180,8 +1212,7 @@ namespace IngameScript
 
         double ThreatRange(double cruiseSpeed)
         {
-            double threat = pc.StopZDist * 1.5;
-            double bySpeed = cruiseSpeed * 4;
+            double threat = pc.StopZDist * 1.5, bySpeed = cruiseSpeed * 4;
             if (bySpeed > threat)
                 threat = bySpeed;
             if (threat > RayLookCap || double.IsInfinity(threat) || double.IsNaN(threat))
@@ -1205,8 +1236,8 @@ namespace IngameScript
             if (command.Param.Step == Step.Lift || command.Param.Step == Step.Preclimb)
                 return false;
 
-            IMyCameraBlock cam = grid.RayCamera;
-            if (cam == null || cam.Closed)
+            var cam = grid.RayCamera;
+            if (Hlp.D(cam))
                 return false;
 
             if (!cam.Enabled)
@@ -1220,10 +1251,9 @@ namespace IngameScript
                 return rayHitClose;
             }
 
-            double threat = ThreatRange(cruiseSpeed);
-            double charged = cam.AvailableScanRange;
-            double cast = charged < threat ? charged : threat;
-            if (cast < RayMinCast || !cam.CanScan(cast))
+            double threat = ThreatRange(cruiseSpeed), charged = cam.AvailableScanRange;
+            var cast = charged < threat ? charged : threat;
+            if (cast < 20 || !cam.CanScan(cast))
             {
                 rayHitClose = rayBlocksLevel;
                 return rayHitClose;
@@ -1231,7 +1261,7 @@ namespace IngameScript
 
             lastRayTick = tick;
             rayDidScan = true;
-            MyDetectedEntityInfo hit = cam.Raycast(cast);
+            var hit = cam.Raycast(cast);
 
             if (hit.IsEmpty() || hit.Type == MyDetectedEntityType.None || !hit.HitPosition.HasValue)
             {
@@ -1244,7 +1274,7 @@ namespace IngameScript
                 return false;
             }
 
-            double distance = Vector3D.Distance(grid.Controller.GetPosition(), hit.HitPosition.Value);
+            var distance = Vector3D.Distance(grid.Controller.GetPosition(), hit.HitPosition.Value);
             rayHitClose = distance < threat;
             rayBlocksLevel = rayHitClose;
             return rayHitClose;
@@ -1254,8 +1284,8 @@ namespace IngameScript
         {
             if (grid == null)
                 return;
-            IMyCameraBlock cam = grid.RayCamera;
-            if (cam == null || cam.Closed)
+            var cam = grid.RayCamera;
+            if (Hlp.D(cam))
                 return;
             cam.EnableRaycast = false;
         }
@@ -1272,8 +1302,11 @@ namespace IngameScript
             if (pc.GroundLevel >= ic.SafeAltitude)
                 return false;
 
-            double thetaDeg = pc.GetMaxPitchAngle(gc);
+            var thetaDeg = pc.ClimbPitch;
             if (thetaDeg < 1.0)
+                return false;
+            // Up thrust alone cannot lift it level, so Lift would never finish. Pitch from the ground.
+            if (!pc.UpHolds)
                 return false;
 
             return pc.GroundLevel < TailClearance(gc, thetaDeg);
@@ -1281,9 +1314,8 @@ namespace IngameScript
 
         double TailClearance(GridContext gc, double thetaDeg)
         {
-            double theta = thetaDeg * (Math.PI / 180.0);
-            double pad = gc.IsLG ? 2.5 : 0.5;
-            double sweep = gc.GridLength * 0.5 * Math.Sin(theta);
+            double theta = thetaDeg * (Math.PI / 180.0), pad = gc.IsLG ? 2.5 : 0.5;
+            var sweep = gc.GridLength * 0.5 * Math.Sin(theta);
             return gc.GridHeight + sweep + pad;
         }
 
@@ -1292,20 +1324,28 @@ namespace IngameScript
             // Stay level until the tail can swing through the pitch Climb is about to use.
             GravityAlignedOverride(gc);
             gc.ResetThrusters(gc.ForwardThrusters);
-            VectorHelper.MatchVerticalSpeed(gc, pc, ClearanceLiftRate, false);
+            VectorHelper.MatchVerticalSpeed(gc, pc, 8, false);
             if (!NeedsTailClearance(gc))
                 command.Param.Step = Step.Climb;
         }
 
+        // Flight ticks in a row where thrust cannot hold the ship at the climb pitch. 40 is about 2 s.
+        const int ClearTicks = 40;
+        int noClearTicks,
+            lastNoClearTick = -100;
+        bool landNoClear;
+
         bool climbBoost;
-        int climbDropStreak;
-        int climbRiseStreak;
-        int climbSampleTick = -1;
+        int climbDropStreak,
+            climbRiseStreak,
+            climbSampleTick = -1;
         bool climbReleasedThisTick;
 
         private void Climb(GridContext gc, double CruiseSpeed)
         {
-            bool inClimb = command.Param.Step == Step.Climb || command.Param.Step == Step.Orbit;
+            var inClimb = command.Param.Step == Step.Climb || command.Param.Step == Step.Orbit;
+            if (inClimb && ClimbCannotClear(gc))
+                return;
             if (!inClimb)
             {
                 climbReleasedThisTick = false;
@@ -1328,6 +1368,28 @@ namespace IngameScript
                 return;
 
             CruiseControl(CruiseSpeed, timeSinceLastRun);
+        }
+
+        // Thrust cannot lift the ship at the climb pitch, so land rather than fall back onto the planet.
+        // Same hand-off as a GPS arrival: abort, then the Land state.
+        bool ClimbCannotClear(GridContext gc)
+        {
+            if (pc.CanClear)
+            {
+                noClearTicks = 0;
+                return false;
+            }
+
+            // Only back-to-back flight ticks count, so an old count cannot finish a later stretch.
+            noClearTicks = tick - lastNoClearTick == tickSplit ? noClearTicks + 1 : 1;
+            lastNoClearTick = tick;
+            if (noClearTicks < ClearTicks)
+                return false;
+
+            AbortShipContext(gc);
+            command.State = MainState.Land;
+            landNoClear = true;
+            return true;
         }
 
         void ArmClimbBoost()
@@ -1364,7 +1426,7 @@ namespace IngameScript
                 return;
             }
 
-            bool dropping = pc.Gravity > 0 && pc.ClimbRate < -1 && pc.ForwardVelocity > 5;
+            var dropping = pc.Gravity > 0 && pc.ClimbRate < -1 && pc.ForwardVelocity > 5;
             if (dropping)
                 climbDropStreak++;
             else
@@ -1378,8 +1440,8 @@ namespace IngameScript
         {
             for (int i = 0; i < grid.UpwardThrusters.Count; i++)
             {
-                IMyThrust up = grid.UpwardThrusters[i];
-                if (up == null || up.Closed)
+                var up = grid.UpwardThrusters[i];
+                if (Hlp.D(up))
                     continue;
                 up.Enabled = true;
                 up.ThrustOverridePercentage = 1f;
@@ -1391,7 +1453,7 @@ namespace IngameScript
 
         void ClearClimbBoost(GridContext grid)
         {
-            bool wasBoost = climbBoost;
+            var wasBoost = climbBoost;
             climbBoost = false;
             climbDropStreak = 0;
             climbRiseStreak = 0;
@@ -1438,110 +1500,148 @@ namespace IngameScript
                     break;
 
                 case AutoLandState.LockGear:
-                    HandleLockGear(gc, command, false);
+                    HandleLockGear(gc);
                     break;
             }
         }
 
-        void SBurnStateSwitch(GridContext gc, Command command)
+        // Reload state. rp is the phase (1..6) of the reload in progress, 0 when ready. One phase runs per tick.
+        int rp, drift;
+        bool quiet, stale, wasDocked, afterUndock;
+        string rl = "";
+        int lastP, lastI;
+
+        void Reload(bool q = false)
         {
-            switch (command.Param.Step)
-            {
-                case Step.Toggle:
-                    ToggleCommand(gc, command);
-                    break;
-                case Step.On:
-                    SBurnSwitch(gc, command);
-                    break;
-                case Step.Off:
-                    AbortShipContext(gc);
-                    break;
-            }
+            rp = 1;
+            quiet = q;
+            rl = "";
+            stale = false;
+            drift = 0;
+            if (command.State == MainState.Reload)
+                command.Empty();
         }
 
-        private void SBurnSwitch(GridContext gc, Command command)
+        void Phase()
         {
-            switch (command.Param.AutoLandState)
+            int n = rp++;
+            switch (n)
             {
-                case AutoLandState.Align:
-                    SoftAbort(gc);
-                    if (GravityAlignedOverride(gc, true)) command.Param.AutoLandState = AutoLandState.Drop;
+                case 1:
+                    ic.ParseIni();
+                    gc.Setup(ic);
+                    // Setup turns thrust on for every cockpit. The occupied seat is the menu keyboard.
+                    // The remote in gc.Controller keeps its thrust.
+                    if (menuToggle || menuSeatHold)
+                        HoldMenuSeat();
+                    // A quiet reload skips the tag sync and the LCD rebind. After an undock it keeps the LCD rebind.
+                    if (quiet)
+                        rp = afterUndock ? 3 : 4;
                     break;
-
-                case AutoLandState.Drop:
-                    if (SuicideBurn(gc, pc)) command.Param.AutoLandState = AutoLandState.LockGear;
+                case 2:
+                    SyncDockConnectors();
+                    RememberSyncedGroupIds();
                     break;
+                case 3:
+                    gc.ReloadLCDs();
+                    if (menuToggle)
+                    {
+                        gc.BindOccupiedMenuSeat(OccupiedSeat());
+                        SaveSnaps();
+                    }
+                    break;
+                case 4:
+                    gc.ReloadH2Tanks().ReloadBatteries();
+                    if (gc.ErrorMessage.Length > 0)
+                    {
+                        rp = 6;
+                        break;
+                    }
 
-                case AutoLandState.LockGear:
-                    HandleLockGear(gc, command, true);
+                    pc = new PhysicsContext(gc, stt, timeSinceLastRun);
+
+                    // Flight cached blocks. A static grid skips this even when low-fuel land is on.
+                    if (!GridIsStatic() && (ic.AllowFlightSystems || ic.AllowLowFuelLand))
+                    {
+                        if (!quiet)
+                            SoftAbort(gc);
+                        sb.LastCheckIsOnNatGrav = pc.Gravity > 0;
+                    }
+                    break;
+                case 5:
+                    // Dock cached blocks. Tanks were filled in phase 4.
+                    if (ic.AllowDockMode)
+                        gc.ReloadConnectors()
+                            .ReloadControlledBlocks(ic.DockGroupTag, ic.OverrideBlockTag);
+                    if (quiet)
+                    {
+                        rp = 0;
+                        afterUndock = false;
+                    }
+                    break;
+                default:
+                    if (gc.ErrorMessage.Length == 0)
+                    {
+                        if (ic.RenameSubgrids) RenameSubgrids.GetSubgridsAndRename(gc.GridTS, gc.Me.CubeGrid);
+                        if (ic.PaintSurfaces)
+                            gc.PaintAllScreens(ic);
+                    }
+
+                    knownGridStatic = GridIsStatic();
+                    ic.ApplySavedCommand(command, ref sb);
+                    tick = 0;
+                    rp = 0;
+                    RedrawSpriteLcds();
                     break;
             }
+
+            lastP = n;
+            lastI = Runtime.CurrentInstructionCount;
         }
-
-        private void ReloadGridContext(GridContext gc, IniContext ic)
+        // Every 100 ticks, never while docked: reload once after undock, when a cached thruster, gyro or
+        // controller was closed, and as a drift refresh about every 53 s. These wait for Idle.
+        // A destroyed active controller reloads at once.
+        void RefreshCheck()
         {
-            gc.Setup(ic);
-            // Setup turns thrust on for every cockpit. The occupied seat is the menu keyboard.
-            // The remote in gc.Controller keeps its thrust.
-            if (menuToggle || menuSeatHold)
-                HoldMenuSeat();
-            SyncDockTriggerGears();
-            SyncDockConnectors();
-            ic.SetDockTriggerRestore(ic.DockTriggerTag ?? "");
-            ic.SetLandingPadRestore(ic.LandingPadTag ?? "");
-            RememberSyncedGroupIds();
-
-            gc.ReloadLCDs()
-                .ReloadH2Tanks()
-                .ReloadBatteries();
-
-            if (gc.ErrorMessage.Length > 0)
+            if (isDocked)
             {
-                knownGridStatic = GridIsStatic();
+                wasDocked = true;
                 return;
             }
 
-            pc = new PhysicsContext(gc, stt, timeSinceLastRun);
-
-            // Flight cached blocks. A static grid skips this even when low-fuel land is on.
-            if (!GridIsStatic() && (ic.AllowFlightSystems || ic.AllowLowFuelLand))
+            if (wasDocked)
             {
-                SoftAbort(gc);
-
-                sb.LastCheckIsOnNatGrav = pc.Gravity > 0;
+                wasDocked = false;
+                stale = true;
+                afterUndock = true;
             }
 
-            // Dock cached blocks. Tag sync above already ran with Dock Mode off.
-            if (ic.AllowDockMode)
-                gc.ReloadConnectors()
-                    .ReloadTanks()
-                    .ReloadControlledBlocks(ic.DockGroupTag, ic.OverrideBlockTag);
+            if (++drift >= 32)
+                stale = true;
 
-            if (ic.RenameSubgrids) RenameSubgrids.GetSubgridsAndRename(gc.GridTS, gc.Me.CubeGrid);
+            if (gc.Controller != null && gc.Controller.Closed)
+            {
+                Reload();
+                return;
+            }
 
-            if (ic.PaintSurfaces)
-                gc.PaintAllScreens(ic);
+            if (gc.Thrusters.Any(Hlp.D) || gc.Gyros.Any(Hlp.D) || gc.Controllers.Any(Hlp.D))
+                stale = true;
 
-            knownGridStatic = GridIsStatic();
+            if (stale && command.State == MainState.Idle && currentOverride == 0 && !dockWarning && !menuToggle)
+                Reload(true);
         }
 
         double currentOverride = 0.0;   // 0..1 forward thrust command
         double currentBrake = 0.0;      // 0..1 braking command
-        double integral = 0.0;
-        double lastError = 0.0;
-
-        // tuning
-        const double Kp = 0.4;
-        const double Ki = 0.03;
-        const double Kd = 0.5;
-
-        const double SPEED_TOLERANCE = 0.25;   // deadzone while cruising
+        double integral = 0.0,
+            lastError = 0.0;
         double OVERRIDE_STEP = 0.01;                  // max absolute change per tick (smoothness)
         const double MAX_INTEGRAL = 1.0;       // anti-windup clamp
 
         void CruiseControl(double cruiseSpeed, double dt)
         {
-            if (pc.ForwardVelocity >= ic.CruiseSpeed)
+            if (pc.ForwardVelocity >= cruiseSpeed)
             {
                 currentOverride = 0;
                 currentBrake = 0;
@@ -1553,10 +1653,10 @@ namespace IngameScript
             }
 
             // error: positive => need more forward thrust
-            double error = cruiseSpeed - pc.ForwardVelocity;
+            var error = cruiseSpeed - pc.ForwardVelocity;
 
             // small deadzone: don't integrate or react strongly inside it
-            if (Math.Abs(error) < SPEED_TOLERANCE)
+            if (Math.Abs(error) < 0.25)
             {
                 // gently decay integral to avoid wind-up and reduce chatter
                 integral *= 0.9;
@@ -1567,26 +1667,24 @@ namespace IngameScript
             // PID terms
             integral += error * dt;
             integral = Math.Max(-MAX_INTEGRAL, Math.Min(MAX_INTEGRAL, integral));
-            double derivative = (error - lastError) / dt;
-
-            double pid = Kp * error + Ki * integral + Kd * derivative;
+            double derivative = (error - lastError) / dt, pid = 0.4 * error + 0.03 * integral + 0.5 * derivative;
 
             // map pid to desired forward/brake targets (complementary)
-            double desiredForward = Math.Max(0.0, Math.Min(1.0, pid));   // if pid>0 -> forward
-            double desiredBrake = Math.Max(0.0, Math.Min(1.0, -pid));  // if pid<0 -> brake
+            var desiredForward = Math.Max(0.0, Math.Min(1.0, pid));   // if pid>0 -> forward
+            var desiredBrake = Math.Max(0.0, Math.Min(1.0, -pid));  // if pid<0 -> brake
 
             // step limiter per tick to keep smooth visuals (OVERRIDE_STEP controls smoothness)
             // The step is applied independently to forward and brake, but we keep them complementary.
-            double step = OVERRIDE_STEP * tickSplit; // fixed per tick step (tune for desired smoothness)
+            var step = OVERRIDE_STEP * tickSplit; // fixed per tick step (tune for desired smoothness)
 
             // move currentOverride toward desiredForward by at most step
-            double diffF = desiredForward - currentOverride;
+            var diffF = desiredForward - currentOverride;
             if (diffF > step) diffF = step;
             else if (diffF < -step) diffF = -step;
             currentOverride += diffF;
 
             // move currentBrake toward desiredBrake by at most step
-            double diffB = desiredBrake - currentBrake;
+            var diffB = desiredBrake - currentBrake;
             if (diffB > step) diffB = step;
             else if (diffB < -step) diffB = -step;
             currentBrake += diffB;
@@ -1594,7 +1692,7 @@ namespace IngameScript
             // Prevent both fighting: if both non-zero, reduce them proportionally so they don't sum >1
             if (currentOverride > 0 && currentBrake > 0)
             {
-                double sum = currentOverride + currentBrake;
+                var sum = currentOverride + currentBrake;
                 if (sum > 1.0)
                 {
                     currentOverride /= sum;
@@ -1605,7 +1703,7 @@ namespace IngameScript
             if (ic.MaxSpeed != double.PositiveInfinity && cruiseSpeed < ic.MaxSpeed)
             {
                 // Apply thrusters: enable brake thrusters only when brake significant
-                bool useBrakes = currentBrake > 1e-4;
+                var useBrakes = currentBrake > 1e-4;
 
                 foreach (var bt in gc.BreakingThrusters)
                 {
@@ -1616,7 +1714,7 @@ namespace IngameScript
             else gc.KillThrusters(gc.BreakingThrusters);
 
             // Apply forward thrusters
-            bool useForward = currentOverride > 1e-4;
+            var useForward = currentOverride > 1e-4;
             foreach (var ft in gc.ForwardThrusters)
             {
                 ft.Enabled = useForward;
@@ -1635,22 +1733,51 @@ namespace IngameScript
 
         void HoldMenuSeat()
         {
-            pi.OcupiedController(gc.Controllers);
-            pi.PrepareController();
+            if (!PlayerInSeat())
+                return;
+            pi.HoldSeat(gc.Controllers);
+        }
+
+        void CloseMenuFromC()
+        {
+            menuHud.ReleaseScreenMarker();
+            menuToggle = false;
+            gc.ReleaseBorrowed();
+            SaveSnaps();
+            gc.ReloadLCDs();
+            BeginSeatHold();
         }
 
         void CloseMenuFromSpace()
         {
             menuHud.ReleaseScreenMarker();
             menuToggle = false;
-            if (pi.Space() || pi.C())
+            gc.ReleaseBorrowed();
+            SaveSnaps();
+            gc.ReloadLCDs();
+            BeginSeatHold();
+        }
+
+        void SaveSnaps()
+        {
+            if (gc.Snaps != null)
+                Storage = gc.Snaps.Save();
+        }
+
+        // Every key that is down at the close keeps the spare cockpit main. A key pressed later does not.
+        void BeginSeatHold()
+        {
+            int held = ReadHeldKeys();
+            if (held != 0)
             {
                 menuSeatHold = true;
+                seatHoldKeys = held;
                 HoldMenuSeat();
                 return;
             }
 
             menuSeatHold = false;
+            seatHoldKeys = 0;
             pi.ResetControllers(gc.Controllers);
         }
 
@@ -1658,19 +1785,37 @@ namespace IngameScript
         {
             if (!menuSeatHold)
                 return;
-            if (pi.Space() || pi.C())
+            if ((ReadHeldKeys() & seatHoldKeys) != 0)
             {
                 HoldMenuSeat();
                 return;
             }
 
             menuSeatHold = false;
+            seatHoldKeys = 0;
             pi.ResetControllers(gc.Controllers);
         }
+
+        int ReadHeldKeys()
+        {
+            int keys = 0;
+            if (pi.W()) keys |= 1;
+            if (pi.A()) keys |= 2;
+            if (pi.S()) keys |= 4;
+            if (pi.D()) keys |= 8;
+            if (pi.Q()) keys |= 16;
+            if (pi.E()) keys |= 32;
+            if (pi.C()) keys |= 64;
+            if (pi.Space()) keys |= 128;
+            return keys;
+        }
+
+        bool ControlHeld() => ReadHeldKeys() != 0;
 
         void AbortShipContext(GridContext gc)
         {
             sb = new SystemBools();
+            landNoClear = false;
 
             command.Empty();
             previousRate = PREV_RATE;
@@ -1685,9 +1830,9 @@ namespace IngameScript
             integral = 0;
             lastError = 0;
             gearLockNote = null;
-            homeHold = false;
-            homeTried = false;
             haveFall = false;
+            lockEntryAgl = -1;
+            stillTicks = 0;
             ClearClimbBoost(gc);
 
             if (gc.Controller != null)
@@ -1698,38 +1843,93 @@ namespace IngameScript
             gc.ResetThrusters(gc.Thrusters);
             DisarmForwardRay(gc);
             DisarmDown();
-            if (pc != null)
-                pc.UnlockClimbPitch();
         }
 
         ////////////////////////////////////////////////////////
         /// FLIGHT
         ////////////////////////////////////////////////////////
 
-        bool GravityAlignedOverride(GridContext gc)
-        {
-            return GravityAlignedOverride(gc, false);
-        }
+        bool GravityAlignedOverride(GridContext gc) => GravityAlignedOverride(gc, false);
 
         bool GravityAlignedOverride(GridContext gc, bool checkSpeed)
         {
-            Vector3D shipUp = gc.Controller.WorldMatrix.Up;
+            var shipUp = gc.Controller.WorldMatrix.Up;
 
             return VectorAlignedOverride(gc, shipUp, checkSpeed, Vector3D.Normalize(pc.NaturalGravity));
         }
 
-        double PREV_RATE = 0.5;
-        double previousRate;
+        double PREV_RATE = 0.5,
+            previousRate;
 
-        bool VectorAlignedOverride(GridContext gc, Vector3D shipUp, bool checkSpeed, Vector3D desiredUpVector)
+        bool ReachedGps(GridContext gc, Command command, double reach)
+        {
+            if (!sb.GpsToggle || pc.DistanceToGPS >= reach)
+                return false;
+            AbortShipContext(gc);
+            if (pc.Gravity > 0)
+            {
+                command.State = MainState.Land;
+                sb.GpsToggle = false;
+                previousRate = PREV_RATE;
+            }
+            return true;
+        }
+
+        bool AimAtGps(GridContext gc, Vector3D gps)
+        {
+            var toGps = gps - gc.Controller.GetPosition();
+            if (toGps.LengthSquared() < 1e-6)
+                return true;
+            return VectorAlignedOverride(gc, gc.Controller.WorldMatrix.Forward, false, Vector3D.Normalize(toGps), true);
+        }
+
+        bool LeaveClimbForSpace(GridContext gc, Command command)
+        {
+            if (pc.Gravity > 0)
+                return false;
+            ClearClimbBoost(gc);
+            command.Param.Step = Step.Cruise;
+            return true;
+        }
+
+        void ReleaseForwardBurn(GridContext gc)
+        {
+            currentOverride = 0;
+            currentBrake = 0;
+            integral = 0;
+            lastError = 0;
+            gc.ResetThrusters(gc.ForwardThrusters);
+            gc.ResetThrusters(gc.BreakingThrusters);
+        }
+
+        bool VectorAlignedOverride(GridContext gc, Vector3D shipUp, bool checkSpeed, Vector3D desiredUpVector, bool precise = false)
         {
             if (previousRate == 0) previousRate = PREV_RATE;
 
-            Vector3D axis = shipUp.Cross(desiredUpVector);
-            double angle = axis.Length(); double maxRate; double RESPONSE;
-            double angleThreshold;
+            var axis = shipUp.Cross(desiredUpVector);
+            double angle = axis.Length(), maxRate, RESPONSE, angleThreshold;
 
-            if (pc.Gravity > 0)
+            if (precise)
+            {
+                var cosA = shipUp.Dot(desiredUpVector);
+                if (cosA > 1) cosA = 1;
+                else if (cosA < -1) cosA = -1;
+                var sinA = angle;
+                angle = Math.Atan2(sinA, cosA);
+                if (sinA > 1e-8)
+                    axis /= sinA;
+                else if (cosA < 0)
+                {
+                    axis = shipUp.Cross(gc.Controller.WorldMatrix.Right);
+                    if (axis.LengthSquared() < 1e-8)
+                        axis = shipUp.Cross(gc.Controller.WorldMatrix.Up);
+                    var side = axis.Length();
+                    if (side > 1e-8)
+                        axis /= side;
+                }
+            }
+
+            if (pc.Gravity > 0 || precise)
             {
                 angleThreshold = 0.005;
                 maxRate = 1;
@@ -1751,26 +1951,27 @@ namespace IngameScript
 
             previousRate = maxRate;
 
-            axis /= angle;
+            if (!precise)
+                axis /= angle;
 
-            Vector3D angVel = gc.Controller.GetShipVelocities().AngularVelocity;
+            var angVel = gc.Controller.GetShipVelocities().AngularVelocity;
 
             //-----------------------------------
             // ⭐ ANGULAR RATE LIMIT
             //-----------------------------------
 
-            Vector3D desiredRate = axis * Math.Min(angle * RESPONSE, maxRate);
+            var desiredRate = axis * Math.Min(angle * RESPONSE, maxRate);
 
             //-----------------------------------
             // PD ShipContext.Controller on angular velocity
             //-----------------------------------
 
-            Vector3D correction = desiredRate - angVel;
+            var correction = desiredRate - angVel;
             //-----------------------------------
             foreach (var g in gc.Gyros)
             {
-                MatrixD inv = MatrixD.Transpose(g.WorldMatrix);
-                Vector3D local = Vector3D.TransformNormal(correction, inv);
+                var inv = MatrixD.Transpose(g.WorldMatrix);
+                var local = Vector3D.TransformNormal(correction, inv);
 
                 g.GyroOverride = true;
 
@@ -1784,31 +1985,20 @@ namespace IngameScript
 
         bool AimHorizonToGps(GridContext gc, Vector3D targetGps)
         {
-            Vector3D gDown = Vector3D.Normalize(pc.NaturalGravity);
-            Vector3D shipUp = gc.Controller.WorldMatrix.Up;
-            Vector3D shipFwd = gc.Controller.WorldMatrix.Forward;
+            Vector3D gDown = Vector3D.Normalize(pc.NaturalGravity), shipUp = gc.Controller.WorldMatrix.Up;
+            Vector3D shipFwd = gc.Controller.WorldMatrix.Forward, levelAxis = shipUp.Cross(gDown);
+            var levelErr = levelAxis.Length();
 
-            Vector3D levelAxis = shipUp.Cross(gDown);
-            double levelErr = levelAxis.Length();
+            var toTarget = targetGps - gc.Controller.GetPosition();
+            var targetHoriz = toTarget - gDown * toTarget.Dot(gDown);
+            var fwdHoriz = shipFwd - gDown * shipFwd.Dot(gDown);
 
-            Vector3D aimed;
-            if (HomeAim(gc, targetGps, out aimed))
-            {
-                IMyShipConnector home = IniContext.HomeConnector(gc);
-                if (home != null)
-                    shipFwd = home.WorldMatrix.Forward;
-            }
-            Vector3D toTarget = aimed - gc.Controller.GetPosition(); // connector on the GPS, remote when no tag
-            Vector3D targetHoriz = toTarget - gDown * toTarget.Dot(gDown);
-            Vector3D fwdHoriz = shipFwd - gDown * shipFwd.Dot(gDown);
-
-            double yawErr = 0;
-            double yawSign = 0;
+            double yawErr = 0, yawSign = 0;
             if (targetHoriz.LengthSquared() > 1e-6 && fwdHoriz.LengthSquared() > 1e-6)
             {
                 targetHoriz.Normalize();
                 fwdHoriz.Normalize();
-                double cosA = MathHelper.Clamp(fwdHoriz.Dot(targetHoriz), -1.0, 1.0);
+                var cosA = MathHelper.Clamp(fwdHoriz.Dot(targetHoriz), -1.0, 1.0);
                 yawErr = Math.Acos(cosA);
                 yawSign = -Math.Sign(fwdHoriz.Cross(targetHoriz).Dot(gDown));
             }
@@ -1821,8 +2011,7 @@ namespace IngameScript
                 return true;
             }
 
-            Vector3D angVel = gc.Controller.GetShipVelocities().AngularVelocity;
-            Vector3D desiredRate = Vector3D.Zero;
+            Vector3D angVel = gc.Controller.GetShipVelocities().AngularVelocity, desiredRate = Vector3D.Zero;
 
             if (levelErr > LEVEL_EPS)
             {
@@ -1833,15 +2022,15 @@ namespace IngameScript
             if (yawErr > YAW_EPS)
             {
                 // cap ~20°/s, and bleed off existing yaw rate so it doesn't flip
-                double yawRate = Math.Min(yawErr * 0.5, 0.35);
+                var yawRate = Math.Min(yawErr * 0.5, 0.35);
                 desiredRate += gDown * (yawSign * yawRate);
             }
 
-            Vector3D correction = desiredRate - 1.8 * angVel; // heavier damp than before
+            var correction = desiredRate - 1.8 * angVel; // heavier damp than before
 
             foreach (var g in gc.Gyros)
             {
-                Vector3D local = Vector3D.TransformNormal(correction, MatrixD.Transpose(g.WorldMatrix));
+                var local = Vector3D.TransformNormal(correction, MatrixD.Transpose(g.WorldMatrix));
                 g.GyroOverride = true;
                 g.Pitch = (float)MathHelper.Clamp(local.X / 2, -2, 2);
                 g.Yaw = (float)MathHelper.Clamp(local.Y / 2, -2, 2);
@@ -1850,10 +2039,7 @@ namespace IngameScript
             return false;
         }
 
-        double GetGravityRadius(double radius)
-        {
-            return radius * 1.32;
-        }
+        double GetGravityRadius(double radius) => radius * 1.32;
 
         ////////////////////////////////////////////////////////
         /// SAFE DEscENT
@@ -1867,10 +2053,10 @@ namespace IngameScript
 
         double LandFall(double decel, double altitude)
         {
-            double safe = SafeFall(decel, altitude);
+            var safe = SafeFall(decel, altitude);
             if (safe <= 0)
                 return 0;
-            double speed = 0.60 * safe;
+            var speed = 0.60 * safe;
             if (speed < 2)
                 speed = 2;
             if (speed > ic.CruiseSpeed)
@@ -1880,27 +2066,44 @@ namespace IngameScript
             return -speed;
         }
 
-        bool FallSettled(GridContext gc, double target)
+        int stillTicks = 0;
+        double lockEntryAgl = -1;
+
+        // Down already: a gear is ready to lock, or we ask to descend and nothing moves for ~3 s.
+        bool Touched(GridContext gc, double above, double target)
         {
-            return VectorHelper.GetGravityAlignedVerticalVelocity(gc, pc) >= target;
+            for (int i = 0; i < gc.Gears.Count; i++)
+            {
+                var gear = gc.Gears[i];
+                if (!Hlp.D(gear) && gear.LockMode == LandingGearMode.ReadyToLock)
+                    return true;
+            }
+            return OnGround(gc, above, target);
         }
 
-        // Half of the rise to the ground for the burn. The abort uses the full rise.
-        void ProjectFall(double decel, double altitude, out double projected, out double burnDecel)
+        // Counts ticks where we ask to go down, are near the ground, and vertical speed stays near 0.
+        // The height check stops a mid-air hover from counting as landed.
+        bool OnGround(GridContext gc, double above, double target)
+        {
+            if (target <= -1 && above <= 0.5 * gc.GridHeight
+                && Math.Abs(VectorHelper.GetGravityAlignedVerticalVelocity(gc, pc)) < 0.3)
+                stillTicks++;
+            else
+                stillTicks = 0;
+            return stillTicks >= 180;
+        }
+
+        void ProjectFall(double decel, double altitude, out double projected)
         {
             projected = decel;
-            burnDecel = decel;
             if (haveFall && altitude < fallAlt && decel > fallDecel)
             {
-                double drop = fallAlt - altitude;
+                var drop = fallAlt - altitude;
                 if (drop > 1)
                 {
-                    double rise = (decel - fallDecel) / drop * altitude;
+                    var rise = (decel - fallDecel) / drop * altitude;
                     if (rise > 0)
-                    {
                         projected = decel + rise;
-                        burnDecel = decel + 0.5 * rise;
-                    }
                 }
             }
             fallAlt = altitude;
@@ -1908,38 +2111,13 @@ namespace IngameScript
             haveFall = true;
         }
 
-        bool SuicideBurn(GridContext gc, PhysicsContext pc)
-        {
-            double projected;
-            double burnDecel;
-            ProjectFall(pc.MaxYDecel, pc.GroundLevel, out projected, out burnDecel);
-            if (gc.ShipType != ShipType.Atmo)
-                if (projected - 0.5 < 0)
-                {
-                    AbortShipContext(gc);
-                    this.command.State = MainState.Orbit;
-                    return false;
-                }
-            gc.Controller.DampenersOverride = false;
-            GravityAlignedOverride(gc);
-            double agl = DescentAgl(gc);
-            double stopReach = 1.1 * pc.StopYDist + 2 * gc.GridHeight;
-            double target = -0.80 * SafeFall(burnDecel, agl);
-            VectorHelper.MatchVerticalSpeed(gc, pc, target, false, 1.5);
-            return agl < stopReach && FallSettled(gc, target);
-        }
-
         bool AutoLand(GridContext gc, PhysicsContext pc)
         {
-            double gate = pc.NetDecel;
-            if (!homeHold)
-            {
-                double projected;
-                double ignored;
-                ProjectFall(pc.MaxYDecel, pc.GroundLevel, out projected, out ignored);
-                gate = projected;
-            }
-            if (gc.ShipType != ShipType.Atmo)
+            double projected;
+            ProjectFall(pc.MaxYDecel, SurfaceLeft(gc, pc.GroundLevel), out projected);
+            var gate = projected;
+            // A climb that cannot clear gravity lands even when it cannot brake. Orbit would only abort again.
+            if (gc.ShipType != ShipType.Atmo && !landNoClear)
                 if (gate - 0.25 < 0)
                 {
                     AbortShipContext(gc);
@@ -1949,56 +2127,72 @@ namespace IngameScript
             gc.Controller.DampenersOverride = false;
             GravityAlignedOverride(gc);
 
-            double agl = DescentAgl(gc);
-            double stop = pc.StopYDist;
-            double stopReach = Math.Max(2.0 * gc.GridHeight, 0.5 * stop + gc.GridHeight);
-            if (homeHold)
-                stopReach = 0.5;
-            if (homeHold && agl < stopReach)
-            {
-                HoldHome(gc);
-                return false;
-            }
-            double target = LandFall(pc.MaxYDecel, agl);
+            double agl = DescentAgl(gc), above = SurfaceLeft(gc, agl), target = LandFall(pc.MaxYDecel, above);
+            if (above <= SlowToTwo(gc))
+                target = -2;
             VectorHelper.MatchVerticalSpeed(gc, pc, target, false, 0.5);
-            if (homeHold)
-                return false;
-            return agl < stopReach && FallSettled(gc, target);
+            // Stay in Drop at -2 m/s until we really touch: a gear is ready to lock, or we are down and still.
+            return Touched(gc, above, target);
         }
 
-        // Gear lock every tick. Connect at most once, and only on the tagged connector.
-        void HoldHome(GridContext grid)
+        // Remote altitude minus the block that touches first. Not written down.
+        double SurfaceLeft(GridContext grid, double agl)
         {
-            TryLock(grid);
-            if (grid.Controller != null)
-                grid.Controller.DampenersOverride = true;
-            VectorHelper.MatchVerticalSpeed(grid, pc, 0, true);
-            if (homeTried)
-                return;
-            IMyShipConnector home = IniContext.HomeConnector(grid);
-            if (home == null || home.Status != MyShipConnectorStatus.Connectable)
-                return;
-            homeTried = true;
-            home.Connect();
+            var above = agl - TouchDrop(grid);
+            if (above < 0)
+                return 0;
+            return above;
         }
 
-        // Land, suicide burn, and the GPS handoff into Land. No camera leaves planet altitude.
+        double TouchDrop(GridContext grid)
+        {
+            if (pc == null || pc.Gravity <= 0 || grid == null || grid.Controller == null)
+                return 0;
+            Vector3D down = Vector3D.Normalize(pc.NaturalGravity), remote = grid.Controller.GetPosition();
+            var home = IniContext.HomeConnector(grid);
+            if (!Hlp.D(home))
+            {
+                var drop = (remote - home.GetPosition()).Dot(down);
+                if (drop < 0)
+                    return 0;
+                return drop;
+            }
+
+            double lowest = 0;
+            for (int i = 0; i < grid.Gears.Count; i++)
+            {
+                var gear = grid.Gears[i];
+                if (Hlp.D(gear))
+                    continue;
+                var drop = (remote - gear.GetPosition()).Dot(down);
+                if (drop > lowest)
+                    lowest = drop;
+            }
+            return lowest;
+        }
+
+        double SlowToTwo(GridContext grid)
+        {
+            double early = 1 * grid.GridHeight, speed = -pc.ClimbRate;
+            if (speed <= 2)
+                return early;
+            var net = pc.NetDecel;
+            if (double.IsNaN(net) || net <= 1e-6)
+                return double.PositiveInfinity;
+            var need = (speed * speed - 4.0) / (2.0 * net);
+            if (need > early)
+                return need;
+            return early;
+        }
+
+        // Land and the GPS handoff into Land. No camera leaves planet altitude.
         double DescentAgl(GridContext grid)
         {
-            if (homeHold && pc != null && pc.Gravity > 0 && grid != null && grid.Controller != null)
-            {
-                Vector3D from = grid.Controller.GetPosition();
-                IMyShipConnector home = IniContext.HomeConnector(grid);
-                if (home != null)
-                    from = home.GetPosition();
-                return (homeAt - from).Dot(Vector3D.Normalize(pc.NaturalGravity));
-            }
-
-            double planet = pc.GroundLevel;
+            var planet = pc.GroundLevel;
             if (pc == null || pc.Gravity <= 0 || grid == null || grid.Controller == null)
                 return planet;
 
-            IMyCameraBlock cam = grid.FindDownCamera(ic.RayCameraTag, pc.NaturalGravity);
+            var cam = grid.FindDownCamera(ic.RayCameraTag, pc.NaturalGravity);
             if (cam == null)
             {
                 DisarmDown();
@@ -2012,8 +2206,7 @@ namespace IngameScript
 
             if (tick - lastDownTick >= 10)
             {
-                double reach = cam.AvailableScanRange;
-                double cast = reach < planet ? reach : planet;
+                double reach = cam.AvailableScanRange, cast = reach < planet ? reach : planet;
                 if (cast >= 1 && cam.CanScan(cast))
                 {
                     lastDownTick = tick;
@@ -2024,7 +2217,7 @@ namespace IngameScript
             if (!downHave)
                 return planet;
 
-            double agl = (downPoint - grid.Controller.GetPosition()).Dot(Vector3D.Normalize(pc.NaturalGravity));
+            var agl = (downPoint - grid.Controller.GetPosition()).Dot(Vector3D.Normalize(pc.NaturalGravity));
             if (agl <= 0 || agl >= planet)
             {
                 downHave = false;
@@ -2044,8 +2237,8 @@ namespace IngameScript
             if (grid.IsOwnGrid(hit.EntityId))
                 return;
 
-            Vector3D point = hit.HitPosition.Value;
-            double agl = (point - grid.Controller.GetPosition()).Dot(Vector3D.Normalize(pc.NaturalGravity));
+            var point = hit.HitPosition.Value;
+            var agl = (point - grid.Controller.GetPosition()).Dot(Vector3D.Normalize(pc.NaturalGravity));
             if (agl <= 0 || agl >= planet)
                 return;
             downHave = true;
@@ -2056,7 +2249,7 @@ namespace IngameScript
         {
             downHave = false;
             lastDownTick = -10;
-            if (downCam == null || downCam.Closed)
+            if (Hlp.D(downCam))
             {
                 downCam = null;
                 return;
@@ -2067,48 +2260,13 @@ namespace IngameScript
 
         string gearLockNote;
 
-        void SyncDockTriggerGears()
-        {
-            if (gc == null || gc.GridTS == null || ic == null)
-                return;
-
-            string current = ic.DockTriggerTag ?? "";
-            string previous = ic.DockTriggerRestore ?? "";
-            bool stripPrevious = previous.Length > 0 && previous != current;
-            string padPrevious = ic.LandingPadRestore ?? "";
-            string pad = ic.LandingPadTag ?? "";
-            bool stripPad = padPrevious.Length > 0 && padPrevious != pad;
-
-            if (!stripPrevious && !stripPad)
-                return;
-
-            // Group membership is not written onto the gear. A menu tag stays when the gear leaves the group.
-            gc.GetSameConstructBlocks(constructGears, "");
-            for (int i = 0; i < constructGears.Count; i++)
-            {
-                IMyLandingGear gear = constructGears[i];
-                if (gear == null || gear.Closed)
-                    continue;
-
-                if (stripPrevious)
-                    RemoveExactLine(gear, previous);
-                if (stripPad)
-                    RetagExactLine(gear, padPrevious, pad);
-            }
-        }
-
-        // Previous tag is still the Restore value. ReloadGridContext writes Restore once after gears and connectors.
+        // Previous tag is still the Restore value. The reload writes Restore once after gears and connectors.
         void SyncDockConnectors()
         {
             if (gc == null || gc.GridTS == null || ic == null)
                 return;
 
-            string current = ic.DockTriggerTag ?? "";
-            string previous = ic.DockTriggerRestore ?? "";
-            bool stripPrevious = previous.Length > 0 && previous != current;
-            string pad = ic.LandingPadTag ?? "";
-            string padPrevious = ic.LandingPadRestore ?? "";
-            bool stripPad = padPrevious.Length > 0 && padPrevious != pad;
+            string current = ic.DockTriggerTag ?? "", pad = ic.LandingPadTag ?? "";;
 
             FillConnectorGroup(dockTriggerConnectors, ic.DockTriggerGroup);
             FillConnectorGroup(landingPadConnectors, ic.LandingPadGroup);
@@ -2116,14 +2274,9 @@ namespace IngameScript
 
             for (int i = 0; i < constructConnectors.Count; i++)
             {
-                IMyShipConnector connector = constructConnectors[i];
-                if (connector == null || connector.Closed)
+                var connector = constructConnectors[i];
+                if (Hlp.D(connector))
                     continue;
-
-                if (stripPrevious)
-                    RemoveExactLine(connector, previous);
-                if (stripPad)
-                    RemoveExactLine(connector, padPrevious);
                 StaticConnectorStamp.StripLegacyLines(connector);
             }
 
@@ -2148,7 +2301,6 @@ namespace IngameScript
                 && SameIds(lastPadConnectorIds, samplePadConnectorIds))
                 return;
 
-            SyncDockTriggerGears();
             SyncDockConnectors();
             RememberSyncedGroupIds();
         }
@@ -2163,9 +2315,9 @@ namespace IngameScript
         void FillGearGroup(List<IMyLandingGear> dest, string groupName)
         {
             dest.Clear();
-            if (string.IsNullOrEmpty(groupName) || gc.GridTS == null)
+            if (Hlp.E(groupName) || gc.GridTS == null)
                 return;
-            IMyBlockGroup group = gc.GridTS.GetBlockGroupWithName(groupName);
+            var group = gc.GridTS.GetBlockGroupWithName(groupName);
             if (group == null)
                 return;
             group.GetBlocksOfType(dest);
@@ -2177,7 +2329,7 @@ namespace IngameScript
             for (int i = 0; i < blocks.Count; i++)
             {
                 T block = blocks[i];
-                if (block == null || block.Closed)
+                if (Hlp.D(block))
                     continue;
                 dest.Add(block.EntityId);
             }
@@ -2189,8 +2341,8 @@ namespace IngameScript
                 return false;
             for (int i = 0; i < current.Count; i++)
             {
-                long id = current[i];
-                bool found = false;
+                var id = current[i];
+                var found = false;
                 for (int j = 0; j < last.Count; j++)
                 {
                     if (last[j] == id)
@@ -2208,9 +2360,9 @@ namespace IngameScript
         void FillConnectorGroup(List<IMyShipConnector> dest, string groupName)
         {
             dest.Clear();
-            if (string.IsNullOrEmpty(groupName))
+            if (Hlp.E(groupName))
                 return;
-            IMyBlockGroup group = gc.GridTS.GetBlockGroupWithName(groupName);
+            var group = gc.GridTS.GetBlockGroupWithName(groupName);
             if (group == null)
                 return;
             group.GetBlocksOfType(dest);
@@ -2220,8 +2372,8 @@ namespace IngameScript
         {
             for (int i = 0; i < list.Count; i++)
             {
-                IMyShipConnector member = list[i];
-                if (member != null && !member.Closed && member.EntityId == entityId)
+                var member = list[i];
+                if (!Hlp.D(member) && member.EntityId == entityId)
                     return true;
             }
             return false;
@@ -2230,15 +2382,15 @@ namespace IngameScript
         // Own grid only. A rotor or hinge arm is not this grid, so it keeps whatever the player wrote.
         void WriteOwnConnectorStatic()
         {
-            if (gc.Me == null || gc.Me.CubeGrid == null || gc.Me.CubeGrid.Closed)
+            if (gc.Me == null || Hlp.D(gc.Me.CubeGrid))
                 return;
 
-            bool on = gc.Me.CubeGrid.IsStatic;
+            var on = gc.Me.CubeGrid.IsStatic;
             gc.GetOwnGridBlocks(ownGridConnectors, "");
             for (int i = 0; i < ownGridConnectors.Count; i++)
             {
-                IMyShipConnector connector = ownGridConnectors[i];
-                if (connector == null || connector.Closed)
+                var connector = ownGridConnectors[i];
+                if (Hlp.D(connector))
                     continue;
                 StaticConnectorStamp.WriteStatic(connector, on);
             }
@@ -2246,52 +2398,18 @@ namespace IngameScript
 
         bool GridIsStatic()
         {
-            return gc != null && gc.Me != null && gc.Me.CubeGrid != null && !gc.Me.CubeGrid.Closed && gc.Me.CubeGrid.IsStatic;
-        }
-
-        static void RetagExactLine(IMyTerminalBlock block, string previous, string current)
-        {
-            if (block == null || block.Closed || string.IsNullOrEmpty(previous) || previous == current)
-                return;
-            string data = block.CustomData ?? "";
-            if (!StaticConnectorStamp.HasExactLine(data, previous))
-                return;
-            RemoveExactLine(block, previous);
-            if (!string.IsNullOrEmpty(current))
-                AppendExactLine(block, current);
-        }
-
-        static void AppendExactLine(IMyTerminalBlock block, string line)
-        {
-            string data = block.CustomData ?? "";
-            if (StaticConnectorStamp.HasExactLine(data, line))
-                return;
-            block.CustomData = StaticConnectorStamp.AppendExactLine(data, line);
-        }
-
-        static void RemoveExactLine(IMyTerminalBlock block, string line)
-        {
-            if (string.IsNullOrEmpty(line))
-                return;
-            string data = block.CustomData ?? "";
-            if (!StaticConnectorStamp.HasExactLine(data, line))
-                return;
-            string stripped = data;
-            while (StaticConnectorStamp.HasExactLine(stripped, line))
-                stripped = StaticConnectorStamp.RemoveExactLine(stripped, line);
-            if (stripped != data)
-                block.CustomData = stripped;
+            return gc != null && gc.Me != null && !Hlp.D(gc.Me.CubeGrid) && gc.Me.CubeGrid.IsStatic;
         }
 
         bool GearIgnored(IMyLandingGear gear)
         {
-            string tag = ic.IgnoreTag;
-            if (string.IsNullOrEmpty(tag))
+            var tag = ic.IgnoreTag;
+            if (Hlp.E(tag))
                 return false;
-            if (gear.CustomName != null && gear.CustomName.Contains(tag))
+            if (gear.CustomName != null && Hlp.Has(gear.CustomName, tag))
                 return true;
-            string data = gear.CustomData;
-            return data != null && data.Contains(tag);
+            var data = gear.CustomData;
+            return data != null && Hlp.Has(data, tag);
         }
 
         // A locked gear counts when it is in the Dock trigger group, or it is not in that group and still has the tag.
@@ -2301,12 +2419,12 @@ namespace IngameScript
             if (ic == null || !ic.AllowDockMode || gc == null || GridIsStatic())
                 return false;
 
-            string line = ic.DockTriggerTag ?? "";
+            var line = ic.DockTriggerTag ?? "";
             FillGearGroup(dockTriggerGroup, ic.DockTriggerGroup);
             for (int i = 0; i < gc.Gears.Count; i++)
             {
-                IMyLandingGear gear = gc.Gears[i];
-                if (gear == null || gear.Closed || !gear.IsLocked || GearIgnored(gear))
+                var gear = gc.Gears[i];
+                if (Hlp.D(gear) || !gear.IsLocked || GearIgnored(gear))
                     continue;
                 if (GearInTriggerGroup(gear.EntityId))
                     return true;
@@ -2320,11 +2438,36 @@ namespace IngameScript
         {
             for (int g = 0; g < dockTriggerGroup.Count; g++)
             {
-                IMyLandingGear member = dockTriggerGroup[g];
-                if (member != null && !member.Closed && member.EntityId == entityId)
+                var member = dockTriggerGroup[g];
+                if (!Hlp.D(member) && member.EntityId == entityId)
                     return true;
             }
             return false;
+        }
+
+        long gpsDockId;
+
+        // Save the connector we just docked to as a GPS. Fires once per new connection.
+        void SaveDockGps()
+        {
+            IMyShipConnector other = null;
+            foreach (var c in gc.Connectors)
+                if (!Hlp.D(c) && c.Status == MyShipConnectorStatus.Connected && c.OtherConnector != null)
+                    other = c.OtherConnector;
+            var id = other == null ? 0 : other.EntityId;
+            if (id == gpsDockId)
+                return;
+            gpsDockId = id;
+            if (other == null || !other.CubeGrid.IsStatic)
+                return;
+            var n = other.CustomName;
+            var i = n.IndexOf("connector", StringComparison.OrdinalIgnoreCase);
+            if (i >= 0)
+                n = n.Remove(i, 9);
+            n = n.Trim();
+            if (n.Length == 0 || !char.IsLetter(n[0]))
+                n = other.CubeGrid.CustomName;
+            ic.AddGps(other.GetPosition(), n.Replace(':', ' '));
         }
 
         // Own connector is a trigger by group or by tag. A pad group wins over the trigger group.
@@ -2334,22 +2477,21 @@ namespace IngameScript
             if (gc == null || ic == null)
                 return false;
 
-            string trigger = ic.DockTriggerTag ?? "";
-            string pad = ic.LandingPadTag ?? "";
+            string trigger = ic.DockTriggerTag ?? "", pad = ic.LandingPadTag ?? "";
             FillConnectorGroup(dockTriggerConnectors, ic.DockTriggerGroup);
             FillConnectorGroup(landingPadConnectors, ic.LandingPadGroup);
             for (int i = 0; i < gc.Connectors.Count; i++)
             {
-                IMyShipConnector connector = gc.Connectors[i];
-                if (connector == null || connector.Closed)
+                var connector = gc.Connectors[i];
+                if (Hlp.D(connector))
                     continue;
                 if (connector.Status != MyShipConnectorStatus.Connected)
                     continue;
                 if (ConnectorIsTrigger(connector, trigger, pad))
                     return true;
 
-                IMyShipConnector other = connector.OtherConnector;
-                if (other == null || other.Closed)
+                var other = connector.OtherConnector;
+                if (Hlp.D(other))
                     continue;
                 if (ConnectorIsPad(other, pad))
                     return true;
@@ -2359,8 +2501,8 @@ namespace IngameScript
 
         bool ConnectorIsTrigger(IMyShipConnector connector, string trigger, string pad)
         {
-            bool inPad = ConnectorInList(landingPadConnectors, connector.EntityId);
-            bool inTrigger = ConnectorInList(dockTriggerConnectors, connector.EntityId);
+            var inPad = ConnectorInList(landingPadConnectors, connector.EntityId);
+            var inTrigger = ConnectorInList(dockTriggerConnectors, connector.EntityId);
             if (inPad)
                 return false;
             if (inTrigger)
@@ -2374,33 +2516,78 @@ namespace IngameScript
         {
             if (ConnectorInList(landingPadConnectors, connector.EntityId))
                 return true;
-            string data = connector.CustomData;
+            var data = connector.CustomData;
             if (pad.Length > 0 && StaticConnectorStamp.HasExactLine(data, pad))
                 return true;
             return StaticConnectorStamp.ReadsStatic(data);
         }
 
-        // leaveToLand: suicide burn hands off to Land. Vertical land only drops back to its own descent.
-        void HandleLockGear(GridContext gc, Command command, bool leaveToLand)
+        void HandleLockGear(GridContext gc)
         {
-            if (!GearHolding(gc) && pc.GroundLevel > 1.5 * pc.StopZDist)
+            var agl = DescentAgl(gc);
+            if (lockEntryAgl < 0)
             {
-                if (leaveToLand)
-                    command.State = MainState.Land;
+                lockEntryAgl = agl;
+                stillTicks = 0;
+            }
+
+            // Only go back to Drop if we clearly climbed away.
+            if (!GearHolding(gc) && agl > lockEntryAgl + 2.0 * gc.GridHeight)
+            {
+                lockEntryAgl = -1;
+                stillTicks = 0;
                 command.Param.AutoLandState = AutoLandState.Drop;
                 return;
             }
 
+            ConnectTriggerConnectors();
             if (TryLock(gc))
-                AbortShipContext(gc);
+            {
+                SettleLanded(gc, null);
+                return;
+            }
+
+            // Asking for -2 m/s but not moving: sitting on something without a lock.
+            if (OnGround(gc, SurfaceLeft(gc, agl), -2))
+                SettleLanded(gc, "Landed - gear not locked");
+        }
+
+        // End the land and save fuel: dampeners off, overrides cleared, thrusters stay on.
+        void SettleLanded(GridContext gc, string note)
+        {
+            lockEntryAgl = -1;
+            stillTicks = 0;
+            AbortShipContext(gc);
+            if (gc.Controller != null)
+                gc.Controller.DampenersOverride = false;
+            gearLockNote = note;
+        }
+
+        void ConnectTriggerConnectors()
+        {
+            if (gc == null || ic == null)
+                return;
+            string trigger = ic.DockTriggerTag ?? "", pad = ic.LandingPadTag ?? "";
+            FillConnectorGroup(dockTriggerConnectors, ic.DockTriggerGroup);
+            FillConnectorGroup(landingPadConnectors, ic.LandingPadGroup);
+            for (int i = 0; i < gc.Connectors.Count; i++)
+            {
+                var connector = gc.Connectors[i];
+                if (Hlp.D(connector))
+                    continue;
+                if (!ConnectorIsTrigger(connector, trigger, pad))
+                    continue;
+                if (connector.Status == MyShipConnectorStatus.Connectable)
+                    connector.Connect();
+            }
         }
 
         bool GearHolding(GridContext gc)
         {
             for (int i = 0; i < gc.Gears.Count; i++)
             {
-                IMyLandingGear g = gc.Gears[i];
-                if (g == null || g.Closed)
+                var g = gc.Gears[i];
+                if (Hlp.D(g))
                     continue;
                 if (g.IsLocked || g.LockMode == LandingGearMode.ReadyToLock)
                     return true;
@@ -2411,31 +2598,34 @@ namespace IngameScript
         bool TryLock(GridContext gc)
         {
             GravityAlignedOverride(gc);
-            if (gc.Controller != null)
-                gc.Controller.DampenersOverride = true;
 
             if (gc.Gears.Count == 0)
             {
                 // No gear to grab. Dampeners only — do not keep the -2 descent.
+                if (gc.Controller != null)
+                    gc.Controller.DampenersOverride = true;
                 gearLockNote = "No landing gear";
                 return false;
             }
 
             gearLockNote = null;
+            // Dampeners stay off so they don't fight the -2 m/s descent and leave us hovering.
+            if (gc.Controller != null)
+                gc.Controller.DampenersOverride = false;
             VectorHelper.MatchVerticalSpeed(gc, pc, -2, true);
 
-            bool grabbed = false;
+            var grabbed = false;
             for (int i = 0; i < gc.Gears.Count; i++)
             {
-                IMyLandingGear g = gc.Gears[i];
-                if (g == null || g.Closed)
+                var g = gc.Gears[i];
+                if (Hlp.D(g))
                     continue;
 
                 g.Enabled = true;
                 g.AutoLock = true;
-                bool ready = g.LockMode == LandingGearMode.ReadyToLock;
-                g.Lock();
-                if (g.IsLocked || ready || g.LockMode == LandingGearMode.ReadyToLock)
+                if (g.LockMode == LandingGearMode.ReadyToLock)
+                    g.Lock();
+                if (g.IsLocked)
                     grabbed = true;
             }
 

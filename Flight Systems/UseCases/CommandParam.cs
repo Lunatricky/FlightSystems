@@ -35,7 +35,7 @@ namespace IngameScript.UseCases
             Type = ParamType.Step;
             Step = t;
         }
-        public CommandParam(Vector3D targetCoordinates)
+        CommandParam(Vector3D targetCoordinates)
         {
             Type = ParamType.Vector3D;
             TargetCoordinates = targetCoordinates;

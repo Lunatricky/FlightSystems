@@ -9,7 +9,7 @@ namespace IngameScript.Utils
         public static bool TryParseGPS(string gps, out Vector3D v)
         {
             v = new Vector3D();
-            if (string.IsNullOrWhiteSpace(gps)) return false;
+            if (Hlp.W(gps)) return false;
             if (!gps.StartsWith("GPS:")) return false;
 
             var parts = gps.Split(':');
@@ -29,11 +29,8 @@ namespace IngameScript.Utils
             if (double.IsInfinity(time) || time < 0)
                 return "--";
 
-            int intTime = (int)time;
-            int days = intTime / 3600 / 24;
-            int hours = (intTime % 24) / 3600;
-            int minutes = (intTime % 3600) / 60;
-            int seconds = intTime % 60;
+            int intTime = (int)time, days = intTime / 3600 / 24, hours = (intTime % 24) / 3600;
+            int minutes = (intTime % 3600) / 60, seconds = intTime % 60;
 
             if (days > 0)
                 return $"{days}d {hours}h {minutes}m";

@@ -9,14 +9,13 @@ namespace IngameScript.Domain
     /// </summary>
     public class IniSnapshot
     {
-        readonly Dictionary<string, string> values = new Dictionary<string, string>();
+        Dictionary<string, string> values = new Dictionary<string, string>();
 
         public bool ReadAndDetectChange(MyIni ini, string section, string key, object newVal)
         {
             ini.Set(section, key, newVal.ToString());
 
-            string old;
-            string newValString = newVal.ToString();
+            string old, newValString = newVal.ToString();
             values.TryGetValue(key, out old);
             if (old != newValString)
             {

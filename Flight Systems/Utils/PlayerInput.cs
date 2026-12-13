@@ -1,4 +1,5 @@
 ﻿using Sandbox.ModAPI.Ingame;
+using Sandbox.ModAPI.Interfaces;
 using System.Collections.Generic;
 
 namespace IngameScript.Utils
@@ -22,52 +23,62 @@ namespace IngameScript.Utils
 
         public void OcupiedController(List<IMyShipController> controllers)
         {
-            foreach (IMyShipController controller in controllers)
+            foreach (var block in controllers)
             {
-                if (controller.IsUnderControl) this.controller = controller;
-                else controller.IsMainCockpit = true;
+                if (block.IsUnderControl)
+                    this.controller = block;
             }
         }
 
-        public void PrepareController()
+        // Keen's IMyShipController.ControlThrusters / IsMainCockpit setters silently no-op when another seat
+        // on the grid is main. SetValueBool uses the terminal property path, which writes the private fields.
+        static void SetThrusters(IMyShipController c, bool on) { c.SetValueBool("ControlThrusters", on); }
+        static void SetWheels(IMyShipController c, bool on) { c.SetValueBool("ControlWheels", on); }
+        static void SetMain(IMyShipController c, bool on) { c.SetValueBool("MainCockpit", on); }
+
+        // Every empty controller becomes main so scripts (GPS/cnav/dampeners) keep flying the ship while
+        // the occupied seat only drives the menu. Call this only while that hold is on.
+        // The seated cockpit keeps ControlThrusters on (off kills dampeners). Another controller being main locks its input.
+        public void HoldSeat(List<IMyShipController> controllers)
         {
-            controller.ControlThrusters = false;
-            controller.ControlWheels = false;
+            // A spare cockpit is preferred as main. A remote is main only when no spare cockpit exists,
+            // so a remote later in the list cannot take main away from the cockpit.
+            bool spareCockpit = false;
+            foreach (var block in controllers)
+            {
+                if (block.IsUnderControl)
+                    this.controller = block;
+                else if (block is IMyCockpit)
+                    spareCockpit = true;
+            }
+            foreach (var block in controllers)
+            {
+                if (block.IsUnderControl)
+                    continue;
+                if (!block.ControlThrusters) SetThrusters(block, true);
+                var main = !spareCockpit || block is IMyCockpit;
+                if (block.IsMainCockpit != main)
+                    SetMain(block, main);
+            }
         }
 
         public void ResetControllers(List<IMyShipController> controllers)
         {
-            foreach (IMyShipController controller in controllers)
-            {
-                controller.IsMainCockpit = false;
-            }
+            foreach (var c in controllers)
+                SetMain(c, false);
             if (controller == null) return;
-            controller.ControlThrusters = true;
-            controller.ControlWheels = true;
+            SetThrusters(controller, true);
+            SetWheels(controller, true);
         }
 
-        public void LockGyros(List<IMyGyro> gyros)
-        {
-            foreach (IMyGyro g in gyros)
-            {
-                g.Roll = 0;
-                g.Pitch = 0;
-                g.Yaw = 0;
-                g.GyroOverride = true;
-            }
-        }
-
-        public bool W() => controller.MoveIndicator.Z < - DeadZone;
-        public bool S() => controller.MoveIndicator.Z > DeadZone;
-        public bool A() => controller.MoveIndicator.X < -DeadZone;
-        public bool D() => controller.MoveIndicator.X > DeadZone;
-        public bool E() => controller.RollIndicator > DeadZone;
-        public bool Q() => controller.RollIndicator < -DeadZone;
-        public bool Space() => controller.MoveIndicator.Y > DeadZone;
-        public bool C() => controller.MoveIndicator.Y < - DeadZone;
-        public bool MouseL() => controller.RotationIndicator.X > DeadZone;
-        public bool MouseR() => controller.RotationIndicator.X < - DeadZone;
-        public bool MouseUp() => controller.RotationIndicator.Y > DeadZone;
-        public bool MouseDown() => controller.RotationIndicator.Y < - DeadZone;
+        // controller stays null until someone has sat in a seat since compile, so every read is null-safe.
+        public bool W() => controller != null && controller.MoveIndicator.Z < - DeadZone;
+        public bool S() => controller != null && controller.MoveIndicator.Z > DeadZone;
+        public bool A() => controller != null && controller.MoveIndicator.X < -DeadZone;
+        public bool D() => controller != null && controller.MoveIndicator.X > DeadZone;
+        public bool E() => controller != null && controller.RollIndicator > DeadZone;
+        public bool Q() => controller != null && controller.RollIndicator < -DeadZone;
+        public bool Space() => controller != null && controller.MoveIndicator.Y > DeadZone;
+        public bool C() => controller != null && controller.MoveIndicator.Y < - DeadZone;
     }
 }

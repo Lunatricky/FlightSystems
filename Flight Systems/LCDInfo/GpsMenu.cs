@@ -19,8 +19,8 @@ namespace IngameScript
 
         GpsView view;
         bool spacePressed;
-        int row = 1;
-        int selectedIndex;
+        int row = 1,
+            selectedIndex;
 
         public void Open()
         {
@@ -108,7 +108,7 @@ namespace IngameScript
                 int displayRow = i + 1;
                 string label;
                 if (i < store.Count)
-                    label = store.Get(i).Name;
+                    label = PointLabel(store.Get(i));
                 else if (i == store.Count)
                     label = "Create here";
                 else
@@ -158,12 +158,19 @@ namespace IngameScript
             }
 
             Sprites spt = new Sprites(ic);
-            spt.Add(wp.Name);
+            spt.Add(PointLabel(wp));
             int r = 1;
             spt.Add("Fly to GPS", RowColor(r, ic.SpriteBackgroundColor), RowColor(r++, ic.SpriteFontColor));
             spt.Add("Delete", RowColor(r, ic.SpriteBackgroundColor), RowColor(r++, ic.SpriteFontColor));
             spt.Add(MenuScreens.BackLabel, RowColor(r, ic.SpriteBackgroundColor), RowColor(r++, ic.SpriteFontColor));
             spt.DrawTo(gc.LcdsMenu);
+        }
+
+        static string PointLabel(GpsWaypoint wp)
+        {
+            if (wp == null || wp.Name == null)
+                return "";
+            return wp.Name;
         }
 
         void Clamp(int min, int max)
@@ -173,9 +180,6 @@ namespace IngameScript
             else if (row > max) row = min;
         }
 
-        Color RowColor(int r, Color color)
-        {
-            return row == r ? ColorMap.SelectedColor(color, 0.2) : color;
-        }
+        Color RowColor(int r, Color color) => row == r ? ColorMap.SelectedColor(color, 0.2) : color;
     }
 }

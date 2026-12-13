@@ -7,33 +7,29 @@ namespace IngameScript
     // Exact custom-data lines, plus the [Connector] Static flag visitors read.
     class StaticConnectorStamp
     {
-        const string FlightSection = "Flight Systems";
-        const string ConnectorSection = "Connector";
-        const string StaticKey = "Static";
-        const string LegacyDockMe = "FS_DOCK=Me";
-        const string LegacyDockOther = "FS_DOCK=Other";
-        const string LegacyStatic = "FS_STATIC=1";
+        const string FlightSection = "Flight Systems",
+            ConnectorSection = "Connector",
+            StaticKey = "Static";
 
-        static readonly MyIni parsed = new MyIni();
-        static readonly StringBuilder built = new StringBuilder();
+        static MyIni parsed = new MyIni();
+        static StringBuilder built = new StringBuilder();
 
         public static void StripLegacyLines(IMyTerminalBlock block)
         {
-            if (block == null || block.Closed)
+            if (Hlp.D(block))
                 return;
-            RemoveExactLineFrom(block, LegacyDockMe);
-            RemoveExactLineFrom(block, LegacyDockOther);
-            RemoveExactLineFrom(block, LegacyStatic);
+            RemoveExactLineFrom(block, "FS_DOCK=Me");
+            RemoveExactLineFrom(block, "FS_DOCK=Other");
+            RemoveExactLineFrom(block, "FS_STATIC=1");
         }
 
         // Own-grid connectors only. An arm on a rotor is left alone.
         public static void WriteStatic(IMyTerminalBlock block, bool on)
         {
-            if (block == null || block.Closed)
+            if (Hlp.D(block))
                 return;
 
-            string data = block.CustomData ?? "";
-            string next = TryWriteIni(data, on);
+            string data = block.CustomData ?? "", next = TryWriteIni(data, on);
             if (next == null)
                 next = WriteStaticInPlace(data, on);
             if (next != data)
@@ -42,7 +38,7 @@ namespace IngameScript
 
         public static bool ReadsStatic(string data)
         {
-            if (string.IsNullOrEmpty(data))
+            if (Hlp.E(data))
                 return false;
 
             parsed.Clear();
@@ -61,7 +57,7 @@ namespace IngameScript
             if (!parsed.ContainsSection(FlightSection))
                 parsed.AddSection(FlightSection);
             parsed.Set(ConnectorSection, StaticKey, on ? "true" : "false");
-            string written = parsed.ToString();
+            var written = parsed.ToString();
             // ToString drops lines that are not ini keys. [FS_pad] and the trigger line have to stay.
             if (DropsKeptLines(data, written))
                 return null;
@@ -73,14 +69,12 @@ namespace IngameScript
             int i = 0;
             while (i <= before.Length)
             {
-                int nl = before.IndexOf('\n', i);
-                int end = nl < 0 ? before.Length : nl;
-                int contentEnd = end;
+                int nl = before.IndexOf('\n', i), end = nl < 0 ? before.Length : nl, contentEnd = end;
                 if (contentEnd > i && before[contentEnd - 1] == '\r')
                     contentEnd--;
                 if (contentEnd > i)
                 {
-                    string line = before.Substring(i, contentEnd - i);
+                    var line = before.Substring(i, contentEnd - i);
                     if (!IsStaticAssignment(line) && !HasExactLine(after, line))
                         return true;
                 }
@@ -93,27 +87,21 @@ namespace IngameScript
 
         static string WriteStaticInPlace(string data, bool on)
         {
-            string assignment = on ? "Static=true" : "Static=false";
+            var assignment = on ? "Static=true" : "Static=false";
             built.Clear();
-            bool started = false;
-            bool inConnector = false;
-            bool sawConnector = false;
-            bool wroteStatic = false;
+            bool started = false, inConnector = false, sawConnector = false, wroteStatic = false;
             int i = 0;
             while (i <= data.Length)
             {
-                int nl = data.IndexOf('\n', i);
-                int end = nl < 0 ? data.Length : nl;
-                int contentEnd = end;
+                int nl = data.IndexOf('\n', i), end = nl < 0 ? data.Length : nl, contentEnd = end;
                 if (contentEnd > i && data[contentEnd - 1] == '\r')
                     contentEnd--;
                 // No trailing newline. Do not invent a blank line past the last one.
                 if (contentEnd == i && nl < 0)
                     break;
 
-                string line = data.Substring(i, contentEnd - i);
-                string trimmed = line.Trim();
-                bool section = trimmed.Length > 1 && trimmed[0] == '[' && trimmed[trimmed.Length - 1] == ']';
+                string line = data.Substring(i, contentEnd - i), trimmed = line.Trim();
+                var section = trimmed.Length > 1 && trimmed[0] == '[' && trimmed[trimmed.Length - 1] == ']';
                 if (section)
                 {
                     if (inConnector && !wroteStatic)
@@ -161,16 +149,14 @@ namespace IngameScript
 
         static bool ManualStatic(string data)
         {
-            bool inConnector = false;
+            var inConnector = false;
             int i = 0;
             while (i <= data.Length)
             {
-                int nl = data.IndexOf('\n', i);
-                int end = nl < 0 ? data.Length : nl;
-                int contentEnd = end;
+                int nl = data.IndexOf('\n', i), end = nl < 0 ? data.Length : nl, contentEnd = end;
                 if (contentEnd > i && data[contentEnd - 1] == '\r')
                     contentEnd--;
-                string line = contentEnd > i ? data.Substring(i, contentEnd - i).Trim() : "";
+                var line = contentEnd > i ? data.Substring(i, contentEnd - i).Trim() : "";
                 if (line.Length > 1 && line[0] == '[' && line[line.Length - 1] == ']')
                     inConnector = line == "[Connector]";
                 else if (inConnector && IsStaticAssignment(line))
@@ -184,7 +170,7 @@ namespace IngameScript
 
         static bool IsStaticAssignment(string line)
         {
-            if (string.IsNullOrEmpty(line) || line.Length < 7)
+            if (Hlp.E(line) || line.Length < 7)
                 return false;
             return line.StartsWith("Static=") || line.StartsWith("static=") || line.StartsWith("STATIC=");
         }
@@ -194,16 +180,16 @@ namespace IngameScript
             int eq = line.IndexOf('=');
             if (eq < 0 || eq + 1 >= line.Length)
                 return false;
-            string value = line.Substring(eq + 1).Trim();
+            var value = line.Substring(eq + 1).Trim();
             return value == "true" || value == "True" || value == "TRUE";
         }
 
         static void RemoveExactLineFrom(IMyTerminalBlock block, string line)
         {
-            string data = block.CustomData ?? "";
+            var data = block.CustomData ?? "";
             if (!HasExactLine(data, line))
                 return;
-            string stripped = data;
+            var stripped = data;
             while (HasExactLine(stripped, line))
                 stripped = RemoveExactLine(stripped, line);
             if (stripped != data)
@@ -212,15 +198,13 @@ namespace IngameScript
 
         public static bool HasExactLine(string data, string line)
         {
-            if (string.IsNullOrEmpty(data) || string.IsNullOrEmpty(line))
+            if (Hlp.E(data) || Hlp.E(line))
                 return false;
 
             int i = 0;
             while (i <= data.Length)
             {
-                int nl = data.IndexOf('\n', i);
-                int end = nl < 0 ? data.Length : nl;
-                int contentEnd = end;
+                int nl = data.IndexOf('\n', i), end = nl < 0 ? data.Length : nl, contentEnd = end;
                 if (contentEnd > i && data[contentEnd - 1] == '\r')
                     contentEnd--;
                 if (contentEnd - i == line.Length && LineEquals(data, i, line))
@@ -234,9 +218,9 @@ namespace IngameScript
 
         public static void AppendLine(IMyTerminalBlock block, string line)
         {
-            if (block == null || block.Closed || string.IsNullOrEmpty(line))
+            if (Hlp.D(block) || Hlp.E(line))
                 return;
-            string data = block.CustomData ?? "";
+            var data = block.CustomData ?? "";
             if (HasExactLine(data, line))
                 return;
             block.CustomData = AppendExactLine(data, line);
@@ -244,7 +228,7 @@ namespace IngameScript
 
         public static void RemoveLine(IMyTerminalBlock block, string line)
         {
-            if (block == null || block.Closed)
+            if (Hlp.D(block))
                 return;
             RemoveExactLineFrom(block, line);
         }
@@ -253,35 +237,33 @@ namespace IngameScript
         {
             for (int c = 0; c < line.Length; c++)
             {
-                if (data[start + c] != line[c])
+                if (char.ToUpperInvariant(data[start + c]) != char.ToUpperInvariant(line[c]))
                     return false;
             }
             return true;
         }
 
-        public static string AppendExactLine(string data, string line)
+        static string AppendExactLine(string data, string line)
         {
-            if (string.IsNullOrEmpty(data))
+            if (Hlp.E(data))
                 return line;
             if (data[data.Length - 1] == '\n')
                 return data + line;
             return data + "\n" + line;
         }
 
-        public static string RemoveExactLine(string data, string line)
+        static string RemoveExactLine(string data, string line)
         {
-            if (string.IsNullOrEmpty(data) || !HasExactLine(data, line))
+            if (Hlp.E(data) || !HasExactLine(data, line))
                 return data;
 
             int i = 0;
             while (i <= data.Length)
             {
-                int nl = data.IndexOf('\n', i);
-                int end = nl < 0 ? data.Length : nl;
-                int contentEnd = end;
+                int nl = data.IndexOf('\n', i), end = nl < 0 ? data.Length : nl, contentEnd = end;
                 if (contentEnd > i && data[contentEnd - 1] == '\r')
                     contentEnd--;
-                if (contentEnd - i == line.Length && data.Substring(i, line.Length) == line)
+                if (contentEnd - i == line.Length && string.Compare(data, i, line, 0, line.Length, Hlp.OC) == 0)
                 {
                     if (nl < 0)
                     {

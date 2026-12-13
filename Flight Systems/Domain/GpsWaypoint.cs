@@ -6,19 +6,11 @@ namespace IngameScript.Domain
     {
         public string Name;
         public Vector3D Position;
+        public int Key;
 
         public GpsWaypoint()
         {
             Name = "";
-        }
-
-        public GpsWaypoint Copy()
-        {
-            return new GpsWaypoint
-            {
-                Name = Name,
-                Position = Position
-            };
         }
     }
 }

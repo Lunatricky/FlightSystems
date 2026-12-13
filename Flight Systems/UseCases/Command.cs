@@ -41,12 +41,11 @@ namespace IngameScript.UseCases
             if (parts.Length == 1) return;
 
             // Second part: try number, then string
-            string second = parts[1].Trim();
-            string end = argument.Substring(parts[0].Length + 1);
+            string second = parts[1].Trim(), end = argument.Substring(parts[0].Length + 1);
 
             double num;
 
-            Vector3D v = new Vector3D();
+            var v = new Vector3D();
             if (UtilsHelpder.TryParseGPS(end, out v))
             {
                 Param.TargetCoordinates = v;
@@ -66,17 +65,15 @@ namespace IngameScript.UseCases
             if (input == "idle") return MainState.Idle;
             if (input == "cruise") return MainState.Cruise;
             if (input == "orbit") return MainState.Orbit;
-            if (input == "glide") return MainState.Glide;
             if (input == "cnav") return MainState.CNav;
             if (input == "land") return MainState.Land;
-            if (input == "sburn") return MainState.SBurn;
             if (input == "gps") return MainState.Gps;
             return MainState.Abort;
         }
 
         static Step TryParseStep(string input)
         {
-            string s = input.ToLowerInvariant();
+            var s = input.ToLowerInvariant();
             if (s == "toggle") return Step.Toggle;
             if (s == "on") return Step.On;
             if (s == "off") return Step.Off;

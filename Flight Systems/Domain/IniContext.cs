@@ -10,138 +10,133 @@ namespace IngameScript.Domain
 {
     public class IniContext
     {
-        readonly MyIni ini = new MyIni();
-        readonly GridContext gc;
-        readonly GpsStore gps = new GpsStore();
-        readonly List<string> snapSection = new List<string>();
-        readonly List<string> snapKey = new List<string>();
-        readonly List<string> snapValue = new List<string>();
-        readonly List<string> sectionScratch = new List<string>();
-        readonly List<MyIniKey> keyScratch = new List<MyIniKey>();
-        string markerOverride;
-        string seenCustomData;
-        string pendingSection;
-        string pendingKey;
-        string pendingValue;
-        bool reloadPending;
-        bool commandRead;
-        bool restoreHold;
+        MyIni ini = new MyIni();
+        GridContext gc;
+        GpsStore gps = new GpsStore();
+        List<string> snapSection = new List<string>(),
+            snapKey = new List<string>(),
+            snapValue = new List<string>(),
+            sectionScratch = new List<string>();
+        List<MyIniKey> keyScratch = new List<MyIniKey>();
+        string seenCustomData,
+            parsedText,
+            pendingSection,
+            pendingKey,
+            pendingValue;
+        bool reloadPending,
+            commandRead,
+            restoreHold,
+            colorSeed,
+            colorRead,
+            forceColorWrite;
         MainState savedState = MainState.Idle;
         Step savedStep = Step.Toggle;
         AutoLandState savedLand = AutoLandState.Idle;
         double savedNumber;
         bool savedTarget;
-        int savedX;
-        int savedY;
-        int savedZ;
-        string warnWord;
-        string warnKey;
-        string cruiseWarn;
-        string warnA;
-        string warnB;
-        string warnEcho;
-        int warnCount;
+        int savedX,
+            savedY,
+            savedZ;
 
-        bool iniChanged;
+        bool iniChanged,
+            badCustomData;
+        public bool BadCustomData => badCustomData;
 
         //ToggleSection
         public const string ToggleSection = "Toggles";
 
-        public const string FLIGHT_SYSTEMS = "Flight Systems";
-        public const string ANALOG_THROTLE = "Analog Throtle";
-        public const string LOW_FUEL_LAND = "Low Fuel Auto Land";
-        public const string DOCK_MODE = "Dock Mode";
-        public const string CONTROL_ANTENNAS = "Control Antennas";
-        public const string RENAME_SUBGRIDS = "Rename Subgrids";
-        public const string PAINT_SURFACES = "Change Screen Colors";
-        public const string TRANSPARENTLCD = "Keep LCD Transparency";
-        public const string TEXT_PANELS = "Text Panels";
-        public const string HomeConnectorTag = "[FS_home]";
+        public const string FLIGHT_SYSTEMS = "Flight Systems",
+            ANALOG_THROTLE = "Analog Throtle",
+            LOW_FUEL_LAND = "Low Fuel Auto Land",
+            DOCK_MODE = "Dock Mode",
+            CONTROL_ANTENNAS = "Control Antennas",
+            RENAME_SUBGRIDS = "Rename Subgrids",
+            PAINT_SURFACES = "Change Screen Colors",
+            TRANSPARENTLCD = "Keep LCD Transparency",
+            TEXT_PANELS = "Text Panels",
+            HomeConnectorTag = "[FS_home]";
 
-        const bool DefaultFlightSystems = true;
-        const bool DefaultAnalogThrotle = false;
-        const bool DefaultLowFuelLand = false;
-        const bool DefaultDockMode = false;
-        const bool DefaultControlAntennas = false;
-        const bool DefaultRenameSubgrids = false;
-        const bool DefaultPaintSurfaces = false;
-        const bool DefaultTransparentLCD = true;
-        const bool DefaultTextPanels = false;
+        const bool DefaultFlightSystems = true,
+            DefaultAnalogThrotle = false,
+            DefaultLowFuelLand = false,
+            DefaultDockMode = false,
+            DefaultControlAntennas = false,
+            DefaultRenameSubgrids = false,
+            DefaultPaintSurfaces = false,
+            DefaultTransparentLCD = true,
+            DefaultTextPanels = false;
 
-        bool allowFlightSystems = DefaultFlightSystems;
-        bool analogThrotle = DefaultAnalogThrotle;
-        bool allowLowFuelLand = DefaultLowFuelLand;
-        bool allowDockMode = DefaultDockMode;
-        bool controlAntennas = DefaultControlAntennas;
-        bool flightRestoreSet;
-        bool flightRestoreValue;
-        bool renameSubgrids = DefaultRenameSubgrids;
-        bool paintSurfaces = DefaultPaintSurfaces;
-        bool transparentLCD = DefaultTransparentLCD;
-        bool textPanels = DefaultTextPanels;
+        bool allowFlightSystems = DefaultFlightSystems,
+            analogThrotle = DefaultAnalogThrotle,
+            allowLowFuelLand = DefaultLowFuelLand,
+            allowDockMode = DefaultDockMode,
+            controlAntennas = DefaultControlAntennas,
+            renameSubgrids = DefaultRenameSubgrids,
+            paintSurfaces = DefaultPaintSurfaces,
+            transparentLCD = DefaultTransparentLCD,
+            textPanels = DefaultTextPanels;
         int toggleBits;
 
+        //Restore state from server restart section
+        const string CommandSection = "Command",
+            KeyState = "State",
+            KeyStep = "Step",
+            KeyLand = "AutoLand",
+            KeyNumber = "Number",
+            KeyX = "X",
+            KeyY = "Y",
+            KeyZ = "Z";
+
         //NamesTagsSection
-        const string NamesTagsSection = "Names & Tags";
+        const string GridSection = "Grid tags";
 
-        const string INI_GRID_NAME = "Grid Name";
-        const string INI_DOCK_GROUP_TAG = "Dock Group";
-        const string INI_CONTROLLER_TAG = "Controller";
-        const string INI_OVERRIDE_BLOCKS_TAG = "Override Blocks";
-        const string INI_IGNORE_TAG = "Ignore";
-        const string INI_LCD1_TAG = "LCD 1";
-        const string INI_LCD2_TAG = "LCD 2";
-        const string INI_MENU_TAG = "Menu";
-        const string INI_COCKPIT_TAG = "Cockpit";
-        const string INI_RAY_CAMERA_TAG = "Ray Camera";
-        const string BACKUP_BATTERY_TAG = "Backup battery";
-        const string INI_DOCK_TRIGGER_GROUP = "Dock Trigger Group";
-        const string INI_LANDING_PAD_GROUP = "Landing Pad Group";
-        const string INI_DOCK_TRIGGER_TAG = "Dock Trigger Tag";
-        const string INI_LANDING_PAD_TAG = "Landing Pad Tag";
-        const string ScriptTagsSection = "Script Tags";
-        const string GroupsSection = "Groups";
-        const string RestoreSection = "Restore";
-        const string CommandSection = "Command";
-        const string KeyState = "State";
-        const string KeyStep = "Step";
-        const string KeyLand = "AutoLand";
-        const string KeyNumber = "Number";
-        const string KeyX = "X";
-        const string KeyY = "Y";
-        const string KeyZ = "Z";
+        const string INI_GRID_NAME = "Name";
 
-        const string Lcd1 = "[FS_lcd1]";
-        const string Lcd2 = "[FS_lcd2]";
-        const string Menu = "[FS_menu]";
-        const string Cockpit = "[FS_cockpit]";
-        const string Ray = "[FS_ray]";
+        const string INI_CONTROLLER_TAG = "RC",
+            INI_COCKPIT_TAG = "Cockpit",
+            INI_IGNORE_TAG = "Ignore",
+            INI_LCD1_TAG = "LCD 1",
+            INI_LCD2_TAG = "LCD 2",
+            INI_MENU_TAG = "Menu",
+            INI_RAY_CAMERA_TAG = "Ray Cam",
+            BACKUP_BATTERY_TAG = "Backup batt";
 
-        string dockGroupTag = "Flight Systems";
-        string controllerTag = "[FS_reference]";
-        string overrideBlockTag = "[FS_override]";
-        string ignoreTag = "[FS_ignore]";
-        string lcd1Tag = "[FS_lcd1]";
-        string lcd2Tag = "[FS_lcd2]";
-        string lcdMenuTag = "[FS_menu]";
-        string cockpitTag = "[FS_cockpit]";
-        string rayCameraTag = "[FS_ray]";
-        string backupBatteryTag = "[FS_backup]";
-        string dockTriggerGroup = "Dock trigger";
-        string landingPadGroup = "Landing pad";
-        string dockTriggerTag = "[FS_trigger]";
-        string dockTriggerRestore = "";
-        string landingPadTag = "[FS_pad]";
-        string landingPadRestore = "";
+        string controllerTag = "[FS_reference]",
+            cockpitTag = "[FS_cockpit]",
+            ignoreTag = "[FS_ignore]",
+            lcd1Tag = "[FS_lcd1]",
+            lcd2Tag = "[FS_lcd2]",
+            lcdMenuTag = "[FS_menu]",
+            rayCameraTag = "[FS_ray]",
+            backupBatteryTag = "[FS_backup]";
 
-        //ParamsSection
+        //Dock Mode section
+        const string DockSection = "Dock groups and tags";
+
+        const string INI_DOCK_GROUP = "Dock",
+            INI_DOCK_TRIGGER_GROUP = "Trigger",
+            INI_LANDING_PAD_GROUP = "LPad";
+
+        const string INI_OVERRIDE_BLOCKS_TAG = "Override Blocks",
+            INI_DOCK_TRIGGER_TAG = "Trigger Tag",
+            INI_LANDING_PAD_TAG = "LPad Tag";
+
+        string dockGroup = "-Dock Mode",
+            dockTriggerGroup = "-Dock trigger",
+            landingPadGroup = "-Landing pad";
+
+        string overrideBlockTag = "[FS_override]",
+            dockTriggerTag = "[FS_trigger]",
+            landingPadTag = "[FS_pad]";
+
+        //Params section
         public const string ParamsSection = "Params";
 
-        public const string MAX_SPEED = "Max Speed";
-        public const string CRUISE_SPEED = "Cruise Speed";
-        public const string CNAV_ALTITUDE = "Cnav Altitude";
-        public const string DISTANCE_TO_GPS = "Distance to GPS";
-        public const string MINIMUM_ACCEPTED_FUEL = "Minimum Fuel";
+        public const string MAX_SPEED = "Max Speed",
+            CRUISE_SPEED = "Cruise Speed",
+            CNAV_ALTITUDE = "Cnav Alt",
+            DISTANCE_TO_GPS = "Dist to GPS",
+            MINIMUM_ACCEPTED_FUEL = "Min Fuel";
 
         public string[] IniParamList = new string[5] { MAX_SPEED, CRUISE_SPEED, CNAV_ALTITUDE, DISTANCE_TO_GPS, MINIMUM_ACCEPTED_FUEL };
 
@@ -151,52 +146,40 @@ namespace IngameScript.Domain
         double distanceToGPS = 500; // m
         double minimumAcceptedFuel = 20; //%
 
-        //SurfaceColorsSection
+        //Surface colors section
         public const string SurfaceColorsSection = "Screen Colors";
 
-        public const string LCDBACKGROUNDCOLOR = "LCD Background Color";
-        public const string LCDFONTCOLOR = "LCD Font Color";
-        public const string SPRITEMENUCOLOR = "Sprite Menu Color";
-        public const string SPRITEBACKGROUNDCOLOR = "Sprite Background Color";
-        public const string SPRITEFONTCOLOR = "Sprite Font Color";
+        public const string LCDBACKGROUNDCOLOR = "LCD Background Color",
+            LCDFONTCOLOR = "LCD Font Color",
+            SPRITEMENUCOLOR = "Sprite Menu Color",
+            SPRITEBACKGROUNDCOLOR = "Sprite Background Color",
+            SPRITEFONTCOLOR = "Sprite Font Color";
 
-        static readonly Color DefaultLcdBackground = new Color(0, 0, 0);
-        static readonly Color DefaultLcdFont = new Color(255, 255, 255);
-        static readonly Color DefaultSpriteMenu = new Color(255, 255, 255);
-        static readonly Color DefaultSpriteBackground = new Color(0, 0, 0);
-        static readonly Color DefaultSpriteFont = new Color(255, 255, 255);
+        static Color DefaultLcdBackground = new Color(0, 0, 0),
+            DefaultLcdFont = new Color(255, 255, 255),
+            DefaultSpriteMenu = new Color(255, 255, 255),
+            DefaultSpriteBackground = new Color(0, 0, 0),
+            DefaultSpriteFont = new Color(255, 255, 255);
 
-        Color lcdBackgroundColor = DefaultLcdBackground;
-        Color lcdFontColor = DefaultLcdFont;
-        Color spriteMenuColor = DefaultSpriteMenu;
-        Color spriteBackgroundColor = DefaultSpriteBackground;
-        Color spriteFontColor = DefaultSpriteFont;
+        Color lcdBackgroundColor = DefaultLcdBackground,
+            lcdFontColor = DefaultLcdFont,
+            spriteMenuColor = DefaultSpriteMenu,
+            spriteBackgroundColor = DefaultSpriteBackground,
+            spriteFontColor = DefaultSpriteFont;
 
         public IniContext(GridContext gc)
         {
             this.gc = gc;
         }
 
-        public bool IniChanged => iniChanged;
-        internal string CommandWarnWord { get { return warnWord; } }
-        internal string CommandWarnKey { get { return warnKey; } }
-        internal int WarnCount { get { return warnCount; } }
-        internal string WarnEcho { get { return warnEcho; } }
-
-        internal string WarnLine(int index)
-        {
-            return index == 0 ? warnA : warnB;
-        }
-        public string DockGroupTag => dockGroupTag;
+        public string DockGroupTag => dockGroup;
         public string ControllerTag => controllerTag;
         public string OverrideBlockTag => overrideBlockTag;
         public string IgnoreTag => ignoreTag;
         public string DockTriggerGroup => dockTriggerGroup;
         public string LandingPadGroup => landingPadGroup;
         public string DockTriggerTag => dockTriggerTag;
-        public string DockTriggerRestore => dockTriggerRestore;
         public string LandingPadTag => landingPadTag;
-        public string LandingPadRestore => landingPadRestore;
         public string Lcd1Tag => lcd1Tag;
         public string Lcd2Tag => lcd2Tag;
         public string LcdMenuTag => lcdMenuTag;
@@ -404,9 +387,24 @@ namespace IngameScript.Domain
             }
         }
 
-        public static string FormatRgb(Color color)
+        public static string FormatRgb(Color color) => color.R + "," + color.G + "," + color.B;
+
+        public bool NeedsColorSeed => colorSeed && !colorRead;
+
+        public void SeedScreenColors(Color font, Color background)
         {
-            return color.R + "," + color.G + "," + color.B;
+            if (!colorSeed || colorRead)
+                return;
+            colorRead = true;
+            colorSeed = false;
+            lcdBackgroundColor = background;
+            lcdFontColor = font;
+            spriteBackgroundColor = background;
+            spriteFontColor = font;
+            spriteMenuColor = background;
+            forceColorWrite = true;
+            UpdateIni(SurfaceColorsSection, LCDBACKGROUNDCOLOR, FormatRgb(background));
+            forceColorWrite = false;
         }
 
 
@@ -415,29 +413,27 @@ namespace IngameScript.Domain
         // ───────────────────────────────────────      
         public bool ParseIni()
         {
-            ini.Clear();
-            iniChanged = false;
-
-            string rawCustomData = gc.Me.CustomData ?? "";
-            // A missing GPS end must not wipe the lines the player pasted.
-            bool gpsOk = gps.LoadBlock(rawCustomData);
-            // GPS lines are not ini. A missing end still leaves the ini above GPS start.
-            bool parsed = ini.TryParse(GpsStore.WithoutMarker(rawCustomData));
-            if (!parsed)
+            var rawCustomData = gc.Me.CustomData ?? "";
+            var probe = new MyIni();
+            if (!probe.TryParse(rawCustomData))
             {
-                ReadToggles(false);
+                badCustomData = true;
                 return false;
             }
 
-            List<string> sectionsNames = new List<string>();
-            string[] array = { NamesTagsSection, ParamsSection, ToggleSection };
+            badCustomData = false;
+            ini.Clear();
+            iniChanged = false;
+            ini.TryParse(rawCustomData);
+            gps.LoadText(rawCustomData);
+
+            var sectionsNames = new List<string>();
+            string[] array = { GridSection, ParamsSection, ToggleSection };
             sectionsNames.AddArray(array);
 
-            foreach (string sectionName in sectionsNames)
+            foreach (var sectionName in sectionsNames)
                 if (!ini.ContainsSection(sectionName))
-                {
                     ini.AddSection(sectionName);
-                }
 
 
             // ───────────────────────────────────────────
@@ -448,52 +444,33 @@ namespace IngameScript.Domain
             ReadToggles(true);
 
             //NamesTagsSection
-            string tempGridName = ini.Get(NamesTagsSection, INI_GRID_NAME).ToString(gc.GridName);
-            gc.GridName = string.IsNullOrWhiteSpace(tempGridName) ? gc.GridName : tempGridName;
+            var tempGridName = ini.Get(GridSection, INI_GRID_NAME).ToString(gc.GridName);
+            gc.GridName = Hlp.W(tempGridName) ? gc.GridName : tempGridName;
 
-            dockGroupTag = ReadMoved(GroupsSection, INI_DOCK_GROUP_TAG, DockGroupTag);
-            controllerTag = ini.Get(NamesTagsSection, INI_CONTROLLER_TAG).ToString(ControllerTag);
-            overrideBlockTag = ini.Get(NamesTagsSection, INI_OVERRIDE_BLOCKS_TAG).ToString(OverrideBlockTag);
-            ignoreTag = ini.Get(NamesTagsSection, INI_IGNORE_TAG).ToString(IgnoreTag);
-            lcd1Tag = ini.Get(NamesTagsSection, INI_LCD1_TAG).ToString(Lcd1);
-            lcd2Tag = ini.Get(NamesTagsSection, INI_LCD2_TAG).ToString(Lcd2);
-            lcdMenuTag = ini.Get(NamesTagsSection, INI_MENU_TAG).ToString(Menu);
-            cockpitTag = ini.Get(NamesTagsSection, INI_COCKPIT_TAG).ToString(Cockpit);
-            rayCameraTag = ini.Get(NamesTagsSection, INI_RAY_CAMERA_TAG).ToString(Ray);
-            backupBatteryTag = ini.Get(NamesTagsSection, BACKUP_BATTERY_TAG).ToString(BackupBatteryTag);
-            dockTriggerGroup = ReadMoved(GroupsSection, INI_DOCK_TRIGGER_GROUP, DockTriggerGroup);
-            landingPadGroup = ReadMoved(GroupsSection, INI_LANDING_PAD_GROUP, LandingPadGroup);
-            dockTriggerTag = ReadMoved(ScriptTagsSection, INI_DOCK_TRIGGER_TAG, "[FS_trigger]");
-            landingPadTag = ReadMoved(ScriptTagsSection, INI_LANDING_PAD_TAG, "[FS_pad]");
-            // Missing Restore is empty. The in-memory field is wiped by a recompile, so it is not the default.
-            dockTriggerRestore = ini.Get(RestoreSection, INI_DOCK_TRIGGER_TAG).ToString("");
-            landingPadRestore = ini.Get(RestoreSection, INI_LANDING_PAD_TAG).ToString("");
-            // Same key name as the visible toggle. Read it here so a static grid does not store false over the saved value.
-            flightRestoreSet = ini.ContainsKey(RestoreSection, FLIGHT_SYSTEMS);
-            if (flightRestoreSet)
-                flightRestoreValue = ini.Get(RestoreSection, FLIGHT_SYSTEMS).ToBoolean(false);
-            ApplyFlightSystemsStaticHold();
+            dockGroup = ini.Get(DockSection, INI_DOCK_GROUP).ToString(DockGroupTag);
+            controllerTag = ini.Get(GridSection, INI_CONTROLLER_TAG).ToString(ControllerTag);
+            ignoreTag = ini.Get(GridSection, INI_IGNORE_TAG).ToString(IgnoreTag);
+            lcd1Tag = ini.Get(GridSection, INI_LCD1_TAG).ToString(lcd1Tag);
+            lcd2Tag = ini.Get(GridSection, INI_LCD2_TAG).ToString(lcd2Tag);
+            lcdMenuTag = ini.Get(GridSection, INI_MENU_TAG).ToString(lcdMenuTag);
+            cockpitTag = ini.Get(GridSection, INI_COCKPIT_TAG).ToString(cockpitTag);
+            rayCameraTag = ini.Get(GridSection, INI_RAY_CAMERA_TAG).ToString(rayCameraTag);
+            backupBatteryTag = ini.Get(GridSection, BACKUP_BATTERY_TAG).ToString(BackupBatteryTag);
+            dockTriggerGroup = ini.Get(DockSection, INI_DOCK_TRIGGER_GROUP).ToString(DockTriggerGroup);
+            landingPadGroup = ini.Get(DockSection, INI_LANDING_PAD_GROUP).ToString(LandingPadGroup);
+            overrideBlockTag = ini.Get(DockSection, INI_OVERRIDE_BLOCKS_TAG).ToString(OverrideBlockTag);
+            dockTriggerTag = ini.Get(DockSection, INI_DOCK_TRIGGER_TAG).ToString(DockTriggerTag);
+            landingPadTag = ini.Get(DockSection, INI_LANDING_PAD_TAG).ToString(LandingPadTag);
 
             //ParamsSection
-            string s = ini.Get(ParamsSection, MAX_SPEED).ToString(MaxSpeed.ToString());
+            // Infinity, Infinite, blank, and 00 are no limit. Any other non-number keeps ToDouble's default.
+            var speedText = ini.Get(ParamsSection, MAX_SPEED).ToString("");
+            maxSpeed = ini.Get(ParamsSection, MAX_SPEED).ToDouble(MaxSpeed);
+            if (speedText == "Infinity" || speedText == "Infinite" || speedText == "" || speedText == "00")
+                maxSpeed = double.PositiveInfinity;
 
-            maxSpeed = (s == "Infinity" || s == "Infinite" || s == "" || s == "00")
-                ? double.PositiveInfinity
-                : double.Parse(s);
-
-            bool cruiseMissing = !ini.ContainsKey(ParamsSection, CRUISE_SPEED);
-            string cruiseText = ini.Get(ParamsSection, CRUISE_SPEED).ToString("");
             cruiseSpeed = ini.Get(ParamsSection, CRUISE_SPEED).ToDouble(CruiseSpeed);
-            double parsedCruise;
-            if (cruiseMissing)
-                cruiseWarn = "No " + CRUISE_SPEED;
-            else if (!double.TryParse(cruiseText, out parsedCruise))
-                cruiseWarn = "Bad " + CRUISE_SPEED;
-            else
-            {
-                cruiseSpeed = parsedCruise;
-                cruiseWarn = null;
-            }
+
             cnavAltitude = ini.Get(ParamsSection, CNAV_ALTITUDE).ToDouble(SafeAltitude);
             distanceToGPS = ini.Get(ParamsSection, DISTANCE_TO_GPS).ToDouble(DistanceToGPS);
             minimumAcceptedFuel = ini.Get(ParamsSection, MINIMUM_ACCEPTED_FUEL).ToDouble(MinimumAcceptedFuel);
@@ -504,13 +481,42 @@ namespace IngameScript.Domain
             spriteMenuColor = ReadRgb(SPRITEMENUCOLOR, DefaultSpriteMenu);
             spriteBackgroundColor = ReadRgb(SPRITEBACKGROUNDCOLOR, DefaultSpriteBackground);
             spriteFontColor = ReadRgb(SPRITEFONTCOLOR, DefaultSpriteFont);
+            if (!colorRead)
+                colorSeed = !ini.ContainsKey(SurfaceColorsSection, LCDBACKGROUNDCOLOR)
+                    || !ini.ContainsKey(SurfaceColorsSection, LCDFONTCOLOR)
+                    || !ini.ContainsKey(SurfaceColorsSection, SPRITEBACKGROUNDCOLOR)
+                    || !ini.ContainsKey(SurfaceColorsSection, SPRITEFONTCOLOR);
 
-            if (!gpsOk)
-                return false;
             iniChanged = reloadPending || seenCustomData != rawCustomData;
             reloadPending = false;
+            parsedText = rawCustomData;
             RewriteFromParsed();
             return iniChanged;
+        }
+
+        // A GPS create or delete writes the block first. The rewrite must read that text, not the previous parse.
+        bool AcceptBlockText()
+        {
+            if (badCustomData || gc.Me == null)
+                return !badCustomData;
+            var raw = gc.Me.CustomData ?? "";
+            if (raw == parsedText)
+                return true;
+            var probe = new MyIni();
+            if (!probe.TryParse(raw))
+            {
+                badCustomData = true;
+                return false;
+            }
+            ini.Clear();
+            if (!ini.TryParse(raw))
+            {
+                badCustomData = true;
+                return false;
+            }
+            gps.LoadText(raw);
+            parsedText = raw;
+            return true;
         }
 
         void ReadToggles(bool parsed)
@@ -544,54 +550,9 @@ namespace IngameScript.Domain
             return value;
         }
 
-        // New section wins. A missing key is read from Names & Tags once, then omitted on the write.
-        string ReadMoved(string section, string key, string fallback)
-        {
-            if (ini.ContainsKey(section, key))
-                return ini.Get(section, key).ToString(fallback);
-            if (section != NamesTagsSection && ini.ContainsKey(NamesTagsSection, key))
-                return ini.Get(NamesTagsSection, key).ToString(fallback);
-            return fallback;
-        }
-
-        void ApplyFlightSystemsStaticHold()
-        {
-            bool gridStatic = gc.Me != null && gc.Me.CubeGrid != null && !gc.Me.CubeGrid.Closed && gc.Me.CubeGrid.IsStatic;
-            if (gridStatic)
-            {
-                if (!flightRestoreSet)
-                {
-                    flightRestoreValue = allowFlightSystems;
-                    flightRestoreSet = true;
-                }
-                allowFlightSystems = false;
-            }
-            else if (flightRestoreSet)
-            {
-                allowFlightSystems = flightRestoreValue;
-                flightRestoreSet = false;
-            }
-        }
-
-        public void SetDockTriggerRestore(string current)
-        {
-            dockTriggerRestore = current ?? "";
-            if (!ini.ContainsSection(NamesTagsSection))
-                return;
-            UpdateIni(RestoreSection, INI_DOCK_TRIGGER_TAG, dockTriggerRestore);
-        }
-
-        public void SetLandingPadRestore(string current)
-        {
-            landingPadRestore = current ?? "";
-            if (!ini.ContainsSection(NamesTagsSection))
-                return;
-            UpdateIni(RestoreSection, INI_LANDING_PAD_TAG, landingPadRestore);
-        }
-
         Color ReadRgb(string key, Color fallback)
         {
-            string raw = ini.Get(SurfaceColorsSection, key).ToString("");
+            var raw = ini.Get(SurfaceColorsSection, key).ToString("");
             Color parsed;
             if (TryParseRgb(raw, out parsed))
                 return parsed;
@@ -601,13 +562,10 @@ namespace IngameScript.Domain
         static bool TryParseRgb(string text, out Color color)
         {
             color = new Color(0, 0, 0);
-            if (string.IsNullOrEmpty(text))
+            if (Hlp.E(text))
                 return false;
 
-            int i = 0;
-            int r;
-            int g;
-            int b;
+            int i = 0, r, g, b;
             if (!ReadChannel(text, ref i, out r))
                 return false;
             if (!ReadComma(text, ref i))
@@ -664,18 +622,25 @@ namespace IngameScript.Domain
 
         void UpdateIni(string section, string key, object newVal)
         {
-            if (gc.Me == null)
+            if (gc.Me == null || badCustomData)
                 return;
-            string raw = gc.Me.CustomData ?? "";
-            string block;
-            if (!GpsStore.TryMarkerBlock(raw, out block))
+            var raw = gc.Me.CustomData ?? "";
+            var probe = new MyIni();
+            if (!probe.TryParse(raw))
+            {
+                badCustomData = true;
                 return;
+            }
             ini.Clear();
-            if (!ini.TryParse(GpsStore.WithoutMarker(raw)))
+            if (!ini.TryParse(raw))
+            {
+                badCustomData = true;
                 return;
+            }
+            parsedText = raw;
 
-            string text = newVal.ToString();
-            bool differ = !ini.ContainsKey(section, key) || ini.Get(section, key).ToString("") != text;
+            var text = newVal.ToString();
+            var differ = !ini.ContainsKey(section, key) || ini.Get(section, key).ToString("") != text;
             pendingSection = section;
             pendingKey = key;
             pendingValue = text;
@@ -704,28 +669,23 @@ namespace IngameScript.Domain
             SetKept(ToggleSection, TRANSPARENTLCD, TransparentLCD.ToString());
             SetKept(ToggleSection, TEXT_PANELS, TextPanels.ToString());
 
-            SetKept(NamesTagsSection, INI_GRID_NAME, gc.GridName ?? "");
-            SetKept(NamesTagsSection, INI_CONTROLLER_TAG, ControllerTag ?? "");
-            SetKept(NamesTagsSection, INI_OVERRIDE_BLOCKS_TAG, OverrideBlockTag ?? "");
-            SetKept(NamesTagsSection, INI_IGNORE_TAG, IgnoreTag ?? "");
-            SetKept(NamesTagsSection, INI_LCD1_TAG, Lcd1Tag ?? "");
-            SetKept(NamesTagsSection, INI_LCD2_TAG, Lcd2Tag ?? "");
-            SetKept(NamesTagsSection, INI_MENU_TAG, LcdMenuTag ?? "");
-            SetKept(NamesTagsSection, INI_COCKPIT_TAG, CockpitTag ?? "");
-            SetKept(NamesTagsSection, INI_RAY_CAMERA_TAG, RayCameraTag ?? "");
-            SetKept(NamesTagsSection, BACKUP_BATTERY_TAG, BackupBatteryTag ?? "");
+            SetKept(GridSection, INI_GRID_NAME, gc.GridName ?? "");
+            SetKept(GridSection, INI_CONTROLLER_TAG, ControllerTag ?? "");
+            SetKept(GridSection, INI_IGNORE_TAG, IgnoreTag ?? "");
+            SetKept(GridSection, INI_LCD1_TAG, Lcd1Tag ?? "");
+            SetKept(GridSection, INI_LCD2_TAG, Lcd2Tag ?? "");
+            SetKept(GridSection, INI_MENU_TAG, LcdMenuTag ?? "");
+            SetKept(GridSection, INI_COCKPIT_TAG, CockpitTag ?? "");
+            SetKept(GridSection, INI_RAY_CAMERA_TAG, RayCameraTag ?? "");
+            SetKept(GridSection, BACKUP_BATTERY_TAG, BackupBatteryTag ?? "");
 
-            SetKept(ScriptTagsSection, INI_DOCK_TRIGGER_TAG, DockTriggerTag ?? "");
-            SetKept(ScriptTagsSection, INI_LANDING_PAD_TAG, LandingPadTag ?? "");
 
-            SetKept(GroupsSection, INI_DOCK_GROUP_TAG, DockGroupTag ?? "");
-            SetKept(GroupsSection, INI_DOCK_TRIGGER_GROUP, DockTriggerGroup ?? "");
-            SetKept(GroupsSection, INI_LANDING_PAD_GROUP, LandingPadGroup ?? "");
-
-            SetKept(RestoreSection, INI_DOCK_TRIGGER_TAG, dockTriggerRestore ?? "");
-            SetKept(RestoreSection, INI_LANDING_PAD_TAG, landingPadRestore ?? "");
-            if (FindSnap(RestoreSection, FLIGHT_SYSTEMS) >= 0 || flightRestoreSet)
-                SetKept(RestoreSection, FLIGHT_SYSTEMS, flightRestoreValue ? "true" : "false");
+            SetKept(DockSection, INI_DOCK_GROUP, DockGroupTag ?? "");
+            SetKept(DockSection, INI_DOCK_TRIGGER_GROUP, DockTriggerGroup ?? "");
+            SetKept(DockSection, INI_LANDING_PAD_GROUP, LandingPadGroup ?? "");
+            SetKept(DockSection, INI_OVERRIDE_BLOCKS_TAG, OverrideBlockTag ?? "");
+            SetKept(DockSection, INI_DOCK_TRIGGER_TAG, DockTriggerTag ?? "");
+            SetKept(DockSection, INI_LANDING_PAD_TAG, LandingPadTag ?? "");
 
             SetKept(ParamsSection, MAX_SPEED, MaxSpeed.ToString());
             SetKept(ParamsSection, CRUISE_SPEED, CruiseSpeed.ToString());
@@ -733,42 +693,15 @@ namespace IngameScript.Domain
             SetKept(ParamsSection, DISTANCE_TO_GPS, DistanceToGPS.ToString());
             SetKept(ParamsSection, MINIMUM_ACCEPTED_FUEL, MinimumAcceptedFuel.ToString());
 
-            SetKept(SurfaceColorsSection, LCDBACKGROUNDCOLOR, FormatRgb(lcdBackgroundColor));
-            SetKept(SurfaceColorsSection, LCDFONTCOLOR, FormatRgb(lcdFontColor));
+            SetColor(LCDBACKGROUNDCOLOR, lcdBackgroundColor);
+            SetColor(LCDFONTCOLOR, lcdFontColor);
             SetKept(SurfaceColorsSection, SPRITEMENUCOLOR, FormatRgb(spriteMenuColor));
-            SetKept(SurfaceColorsSection, SPRITEBACKGROUNDCOLOR, FormatRgb(spriteBackgroundColor));
-            SetKept(SurfaceColorsSection, SPRITEFONTCOLOR, FormatRgb(spriteFontColor));
+            SetColor(SPRITEBACKGROUNDCOLOR, spriteBackgroundColor);
+            SetColor(SPRITEFONTCOLOR, spriteFontColor);
 
             WriteCommand();
             WriteForeign();
             WriteCustomData();
-            RefreshWarnLines();
-        }
-
-        void RefreshWarnLines()
-        {
-            warnCount = 0;
-            warnA = null;
-            warnB = null;
-            if (cruiseWarn != null)
-                AddWarn(cruiseWarn);
-            if (warnKey != null)
-                AddWarn(warnWord + " " + warnKey);
-            if (warnCount == 0)
-                warnEcho = null;
-            else if (warnCount == 1)
-                warnEcho = "\n" + warnA;
-            else
-                warnEcho = "\n" + warnA + "\n" + warnB;
-        }
-
-        void AddWarn(string line)
-        {
-            if (warnCount == 0)
-                warnA = line;
-            else if (warnCount == 1)
-                warnB = line;
-            warnCount++;
         }
 
         internal void ClearRestoreHold()
@@ -793,6 +726,9 @@ namespace IngameScript.Domain
             if (!commandRead || command == null || command.Param == null)
                 return;
 
+            if (!AcceptBlockText())
+                return;
+
             MainState state = command.State;
             if (state == MainState.Abort || state == MainState.Reload)
             {
@@ -802,12 +738,10 @@ namespace IngameScript.Domain
 
             Step step = command.Param.Step;
             AutoLandState land = command.Param.AutoLandState;
-            double number = command.Param.Number;
-            Vector3D at = command.Param.TargetCoordinates;
-            bool target = at.X != 0 || at.Y != 0 || at.Z != 0;
-            int x = 0;
-            int y = 0;
-            int z = 0;
+            var number = command.Param.Number;
+            var at = command.Param.TargetCoordinates;
+            var target = at.X != 0 || at.Y != 0 || at.Z != 0;
+            int x = 0, y = 0, z = 0;
             if (target)
             {
                 x = GpsStore.NearestMeter(at.X);
@@ -847,10 +781,7 @@ namespace IngameScript.Domain
 
             MainState state;
             if (!EnumLabels.TryState(ini.Get(CommandSection, KeyState).ToString(""), out state))
-            {
-                WarnCommand(KeyState);
                 return;
-            }
             if (state == MainState.Idle || state == MainState.Abort || state == MainState.Reload)
                 return;
 
@@ -859,10 +790,7 @@ namespace IngameScript.Domain
             {
                 Step parsed;
                 if (!EnumLabels.TryStep(ini.Get(CommandSection, KeyStep).ToString(""), out parsed))
-                {
-                    WarnCommand(KeyStep);
                     return;
-                }
                 step = parsed == Step.Toggle ? Step.On : parsed;
             }
 
@@ -871,10 +799,7 @@ namespace IngameScript.Domain
             {
                 AutoLandState parsedLand;
                 if (!EnumLabels.TryLand(ini.Get(CommandSection, KeyLand).ToString(""), out parsedLand))
-                {
-                    WarnCommand(KeyLand);
                     return;
-                }
                 land = parsedLand;
             }
 
@@ -883,60 +808,34 @@ namespace IngameScript.Domain
             {
                 double parsedNumber;
                 if (!double.TryParse(ini.Get(CommandSection, KeyNumber).ToString(""), out parsedNumber))
-                {
-                    WarnCommand(KeyNumber);
                     return;
-                }
                 number = parsedNumber;
             }
 
-            bool hasX = ini.ContainsKey(CommandSection, KeyX);
-            bool hasY = ini.ContainsKey(CommandSection, KeyY);
-            bool hasZ = ini.ContainsKey(CommandSection, KeyZ);
+            bool hasX = ini.ContainsKey(CommandSection, KeyX), hasY = ini.ContainsKey(CommandSection, KeyY);
+            var hasZ = ini.ContainsKey(CommandSection, KeyZ);
             if (state == MainState.Gps && (!hasX || !hasY || !hasZ))
-            {
-                WarnCommand(KeyX);
                 return;
-            }
 
-            bool target = false;
-            int x = 0;
-            int y = 0;
-            int z = 0;
+            var target = false;
+            int x = 0, y = 0, z = 0;
             if (hasX || hasY || hasZ)
             {
                 if (!hasX || !hasY || !hasZ)
-                {
-                    WarnCommand(KeyX);
                     return;
-                }
-                double dx;
-                double dy;
-                double dz;
+                double dx, dy, dz;
                 if (!double.TryParse(ini.Get(CommandSection, KeyX).ToString(""), out dx))
-                {
-                    WarnCommand(KeyX);
                     return;
-                }
                 if (!double.TryParse(ini.Get(CommandSection, KeyY).ToString(""), out dy))
-                {
-                    WarnCommand(KeyY);
                     return;
-                }
                 if (!double.TryParse(ini.Get(CommandSection, KeyZ).ToString(""), out dz))
-                {
-                    WarnCommand(KeyZ);
                     return;
-                }
                 x = GpsStore.NearestMeter(dx);
                 y = GpsStore.NearestMeter(dy);
                 z = GpsStore.NearestMeter(dz);
                 target = x != 0 || y != 0 || z != 0;
                 if (state == MainState.Gps && !target)
-                {
-                    WarnCommand(KeyX);
                     return;
-                }
             }
 
             savedState = state;
@@ -948,12 +847,6 @@ namespace IngameScript.Domain
             savedY = y;
             savedZ = z;
             restoreHold = true;
-        }
-
-        void WarnCommand(string key)
-        {
-            warnWord = "Bad";
-            warnKey = key;
         }
 
         void WriteCommand()
@@ -986,7 +879,7 @@ namespace IngameScript.Domain
                 ini.GetKeys(sectionScratch[s], keyScratch);
                 for (int k = 0; k < keyScratch.Count; k++)
                 {
-                    MyIniKey item = keyScratch[k];
+                    var item = keyScratch[k];
                     snapSection.Add(item.Section);
                     snapKey.Add(item.Name);
                     snapValue.Add(ini.Get(item.Section, item.Name).ToString(""));
@@ -998,18 +891,30 @@ namespace IngameScript.Domain
         {
             for (int i = 0; i < snapKey.Count; i++)
             {
-                if (string.Equals(snapSection[i], section, StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(snapKey[i], key, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(snapSection[i], section, Hlp.OC)
+                    && string.Equals(snapKey[i], key, Hlp.OC))
                     return i;
             }
             return -1;
         }
 
+        void SetColor(string key, Color color)
+        {
+            if (!forceColorWrite && FindSnap(SurfaceColorsSection, key) < 0)
+            {
+                if (pendingSection == null
+                    || !string.Equals(pendingSection, SurfaceColorsSection, Hlp.OC)
+                    || !string.Equals(pendingKey, key, Hlp.OC))
+                    return;
+            }
+            SetKept(SurfaceColorsSection, key, FormatRgb(color));
+        }
+
         void SetKept(string section, string key, string fallback)
         {
             if (pendingSection != null
-                && string.Equals(section, pendingSection, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(key, pendingKey, StringComparison.OrdinalIgnoreCase))
+                && string.Equals(section, pendingSection, Hlp.OC)
+                && string.Equals(key, pendingKey, Hlp.OC))
             {
                 ini.Set(section, key, pendingValue);
                 return;
@@ -1021,24 +926,22 @@ namespace IngameScript.Domain
 
         static bool OwnedSection(string section)
         {
-            return string.Equals(section, ToggleSection, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(section, NamesTagsSection, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(section, ScriptTagsSection, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(section, GroupsSection, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(section, RestoreSection, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(section, ParamsSection, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(section, SurfaceColorsSection, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(section, CommandSection, StringComparison.OrdinalIgnoreCase);
+            return string.Equals(section, GridSection, Hlp.OC)
+                || string.Equals(section, DockSection, Hlp.OC)
+                || string.Equals(section, ToggleSection, Hlp.OC)
+                || string.Equals(section, ParamsSection, Hlp.OC)
+                || string.Equals(section, SurfaceColorsSection, Hlp.OC)
+                || string.Equals(section, CommandSection, Hlp.OC);
         }
 
         void WriteForeign()
         {
             for (int i = 0; i < snapKey.Count; i++)
             {
-                string section = snapSection[i];
+                var section = snapSection[i];
                 if (OwnedSection(section))
                     continue;
-                if (section.StartsWith("Flight Systems:", StringComparison.OrdinalIgnoreCase))
+                if (section.StartsWith(FLIGHT_SYSTEMS + ": ", Hlp.OC))
                     continue;
                 ini.Set(section, snapKey[i], snapValue[i]);
             }
@@ -1046,29 +949,29 @@ namespace IngameScript.Domain
 
         public bool CreateGpsHere(GridContext grid)
         {
-            if (grid == null || grid.Controller == null || grid.Controller.Closed || gc.Me == null)
+            if (grid == null || Hlp.D(grid.Controller))
+                return false;
+            return AddGps(grid.Controller.GetPosition(), gps.NextMarkName());
+        }
+
+        public bool AddGps(Vector3D here, string name)
+        {
+            if (gc.Me == null)
                 return false;
 
-            Vector3D here = grid.Controller.GetPosition();
-            IMyShipConnector home = HomeConnector(grid);
-            if (home != null)
-                here = home.GetPosition();
-            int x = GpsStore.NearestMeter(here.X);
-            int y = GpsStore.NearestMeter(here.Y);
-            int z = GpsStore.NearestMeter(here.Z);
-            Vector3D rounded = new Vector3D(x, y, z);
-            if (gps.Near(here) || gps.Near(rounded))
+            var x = Math.Round(here.X, 1, MidpointRounding.AwayFromZero);
+            var y = Math.Round(here.Y, 1, MidpointRounding.AwayFromZero);
+            var z = Math.Round(here.Z, 1, MidpointRounding.AwayFromZero);
+            if (gps.HasName(name) || gps.Near(here) || gps.Near(new Vector3D(x, y, z)))
                 return false;
 
-            string line = "GPS:" + gps.NextMarkName() + ":" + x + ":" + y + ":" + z + ":#FF75C9F1:";
-            string old = gc.Me.CustomData ?? "";
-            string block;
-            if (!GpsStore.TryMarkerBlock(old, out block))
-                return false;
-            string updated = GpsStore.WithPoint(block, line);
+            var line = string.Format("GPS:{0}:{1:0.0}:{2:0.0}:{3:0.0}:#FF75C9F1:", name, x, y, z);
+            var updated = GpsStore.AddPoint(gc.Me.CustomData ?? "", line);
             if (updated == null)
                 return false;
-            ReplaceMarkerBlock(updated);
+            gc.Me.CustomData = updated;
+            seenCustomData = updated;
+            gps.LoadText(updated);
             return true;
         }
 
@@ -1076,11 +979,11 @@ namespace IngameScript.Domain
         {
             if (grid == null)
                 return null;
-            List<IMyShipConnector> list = grid.Connectors;
+            var list = grid.Connectors;
             for (int i = 0; i < list.Count; i++)
             {
-                IMyShipConnector connector = list[i];
-                if (connector == null || connector.Closed)
+                var connector = list[i];
+                if (Hlp.D(connector))
                     continue;
                 if (StaticConnectorStamp.HasExactLine(connector.CustomData, HomeConnectorTag))
                     return connector;
@@ -1092,51 +995,30 @@ namespace IngameScript.Domain
         {
             if (gc.Me == null)
                 return false;
-            string old = gc.Me.CustomData ?? "";
-            string block;
-            if (!GpsStore.TryMarkerBlock(old, out block))
+            GpsWaypoint wp = gps.Get(index);
+            if (wp == null)
                 return false;
-            string updated = GpsStore.WithoutPoint(block, index);
+            var updated = GpsStore.RemoveKey(gc.Me.CustomData ?? "", wp.Key);
             if (updated == null)
                 return false;
-            ReplaceMarkerBlock(updated);
+            gc.Me.CustomData = updated;
+            seenCustomData = updated;
+            gps.LoadText(updated);
             return true;
-        }
-
-        void ReplaceMarkerBlock(string block)
-        {
-            if (gc.Me == null || block == null)
-                return;
-            string raw = gc.Me.CustomData ?? "";
-            string existing;
-            if (!GpsStore.TryMarkerBlock(raw, out existing))
-                return;
-            ini.Clear();
-            if (!ini.TryParse(raw))
-                return;
-            markerOverride = block;
-            RewriteFromParsed();
-            markerOverride = null;
-            gps.LoadBlock(gc.Me.CustomData ?? "");
         }
 
         void WriteCustomData()
         {
             if (gc.Me == null)
                 return;
-            string old = gc.Me.CustomData ?? "";
-            string block;
-            if (markerOverride != null)
-                block = markerOverride;
-            else if (!GpsStore.TryMarkerBlock(old, out block))
-                return;
-            string body = ini.ToString();
+            string old = gc.Me.CustomData ?? "", body = ini.ToString();
             if (body.Length == 0 || body[body.Length - 1] != '\n')
                 body += "\n";
-            string written = "[Flight Systems: " + gc.Me.EntityId + "]\n\n" + body + "\n" + block;
+            var written = $"[{FLIGHT_SYSTEMS}: {gc.Me.EntityId} ]\n\n" + body;
             if (old != written)
                 gc.Me.CustomData = written;
             seenCustomData = written;
+            parsedText = written;
         }
     }
 }

@@ -21,8 +21,7 @@ namespace IngameScript
         DockKinds,
         DockBlocks,
         ScreenSlots,
-        ScreenSurfaces,
-        Warnings
+        ScreenSurfaces
     }
 
     enum DockBlockKind
@@ -42,50 +41,46 @@ namespace IngameScript
 
     class MenuScreens
     {
-        public int SelectedRow = 1;
+        int SelectedRow = 1;
         public bool IsDefaultScreen;
-        readonly GpsMenu gpsMenu = new GpsMenu();
+        GpsMenu gpsMenu = new GpsMenu();
         MenuView view = MenuView.Home;
-        bool spaceWasDown;
-        bool spaceEdge;
-        bool cWasDown;
-        bool cEdge;
-        bool qWasDown;
-        bool qEdge;
-        bool eWasDown;
-        bool eEdge;
+        bool spaceWasDown,
+            spaceEdge,
+            cWasDown,
+            cEdge,
+            qWasDown,
+            qEdge,
+            eWasDown,
+            eEdge;
 
         public const string BackLabel = "Back (C)";
 
-        static int HomeCount(IniContext ic)
-        {
-            return ic.WarnCount > 0 ? 8 : 7;
-        }
-        const int ToggleValueRows = 9;
-        const int NumberValueRows = 5;
-        const int ColorValueRows = 5;
-        const int DockKindRows = 4;
+        const int ToggleValueRows = 9,
+            NumberValueRows = 5,
+            ColorValueRows = 5,
+            DockKindRows = 4;
         DockBlockKind dockKind = DockBlockKind.TriggerGears;
         int dockKindRow = 1;
-        readonly List<IMyTerminalBlock> shownBlocks = new List<IMyTerminalBlock>();
-        readonly List<IMyLandingGear> gearScan = new List<IMyLandingGear>();
-        readonly List<IMyShipConnector> connectorScan = new List<IMyShipConnector>();
-        readonly List<IMyLandingGear> gearGroup = new List<IMyLandingGear>();
-        readonly List<IMyShipConnector> connectorGroup = new List<IMyShipConnector>();
-        readonly List<IMyTerminalBlock> providerScan = new List<IMyTerminalBlock>();
-        readonly List<IMyTerminalBlock> surfaceBlocks = new List<IMyTerminalBlock>();
-        readonly List<int> surfaceIndexes = new List<int>();
-        readonly List<IMyTerminalBlock> tagScan = new List<IMyTerminalBlock>();
+        List<IMyTerminalBlock> shownBlocks = new List<IMyTerminalBlock>();
+        List<IMyLandingGear> gearScan = new List<IMyLandingGear>();
+        List<IMyShipConnector> connectorScan = new List<IMyShipConnector>();
+        List<IMyLandingGear> gearGroup = new List<IMyLandingGear>();
+        List<IMyShipConnector> connectorGroup = new List<IMyShipConnector>();
+        List<IMyTerminalBlock> providerScan = new List<IMyTerminalBlock>(),
+            surfaceBlocks = new List<IMyTerminalBlock>();
+        List<int> surfaceIndexes = new List<int>();
+        List<IMyTerminalBlock> tagScan = new List<IMyTerminalBlock>();
         ScreenSlot screenSlot = ScreenSlot.Lcd1;
         int screenSlotRow = 1;
         IMyTextSurface markedSurface;
         long markedBlockId;
         int markedIndex = -1;
-        Color draftLcdBg;
-        Color draftLcdFg;
-        Color draftPlate;
-        Color draftBar;
-        Color draftText;
+        Color draftLcdBg,
+            draftLcdFg,
+            draftPlate,
+            draftBar,
+            draftText;
         int colorRow = 1;
 
         public void ShowHome()
@@ -116,19 +111,12 @@ namespace IngameScript
 
         static bool Rising(bool down, ref bool wasDown)
         {
-            bool edge = down && !wasDown;
+            var edge = down && !wasDown;
             wasDown = down;
             return edge;
         }
 
-        public bool ShouldClose(IniContext ic)
-        {
-            if (gpsMenu.IsOpen || view != MenuView.Home)
-                return false;
-            if (cEdge)
-                return true;
-            return SelectedRow == HomeCount(ic) && spaceEdge;
-        }
+        public bool ShouldClose(IniContext ic) => cEdge && view == MenuView.Home;
 
         public void Handle(
             PlayerInput pi,
@@ -147,13 +135,6 @@ namespace IngameScript
             {
                 FlightSystemIdle(ic, gc, sb);
                 return;
-            }
-
-            if (view == MenuView.Warnings && ic.WarnCount == 0)
-            {
-                view = MenuView.Home;
-                SelectedRow = 1;
-                spaceEdge = false;
             }
 
             if (gpsMenu.IsOpen)
@@ -191,7 +172,7 @@ namespace IngameScript
             }
 
             // Q and E change the sibling page. They do not move the row and they do not go back.
-            bool backed = false;
+            var backed = false;
             if (cEdge && view != MenuView.Home)
             {
                 lockInput();
@@ -209,8 +190,7 @@ namespace IngameScript
 
             ClampFor(gc, ic);
 
-            bool acted = false;
-            bool closed = false;
+            bool acted = false, closed = false;
             if (!backed && spaceEdge)
                 acted = Activate(ic, gc, sb, command, abort, softAbort, close, ref closed);
 
@@ -299,20 +279,10 @@ namespace IngameScript
                     SelectedRow = 1;
                     return true;
                 }
-                if (ic.WarnCount > 0 && SelectedRow == 7)
+                if (SelectedRow == 7)
                 {
-                    view = MenuView.Warnings;
-                    SelectedRow = 1;
-                    return true;
-                }
-                return false;
-            }
-
-            if (view == MenuView.Warnings)
-            {
-                if (ic.WarnCount == 0 || SelectedRow > ic.WarnCount)
-                {
-                    ReturnHome();
+                    close();
+                    closed = true;
                     return true;
                 }
                 return false;
@@ -408,28 +378,25 @@ namespace IngameScript
             Action close,
             ref bool closed)
         {
-            int gpsRow = FlightGpsRow(gc);
-            if (SelectedRow == gpsRow + 1)
+            int backRow = FlightBackRow(gc);
+            if (SelectedRow == backRow)
             {
                 ReturnHome();
                 return true;
             }
 
-            if (SelectedRow == gpsRow)
+            if (SelectedRow == 1)
             {
                 gpsMenu.Open();
                 return true;
             }
 
             MainState ms = MainState.Idle;
-            int pick = 1;
 
-            if (SelectedRow == pick++) ms = MainState.Cruise;
-            else if (gc.ShipType != ShipType.Atmo && SelectedRow == pick++) ms = MainState.Orbit;
-            else if (SelectedRow == pick++) ms = MainState.CNav;
-            else if (SelectedRow == pick++) ms = MainState.Land;
-            else if (SelectedRow == pick++) ms = MainState.Glide;
-            else if (SelectedRow == pick++) ms = MainState.SBurn;
+            if (SelectedRow == 2) ms = MainState.Cruise;
+            else if (SelectedRow == 3) ms = MainState.CNav;
+            else if (SelectedRow == 4) ms = MainState.Land;
+            else if (gc.ShipType != ShipType.Atmo && SelectedRow == 5) ms = MainState.Orbit;
 
             if (ms == MainState.Idle)
                 return false;
@@ -470,10 +437,8 @@ namespace IngameScript
                 return;
 
             lockInput();
-            Color edited = DraftColor();
-            int r = edited.R;
-            int g = edited.G;
-            int b = edited.B;
+            var edited = DraftColor();
+            int r = edited.R, g = edited.G, b = edited.B;
             if (SelectedRow == 1)
                 r = ClampChannel(r + delta);
             else if (SelectedRow == 2)
@@ -571,8 +536,6 @@ namespace IngameScript
                 PaintScreenSlots(ic, gc);
             else if (view == MenuView.ScreenSurfaces)
                 PaintScreenSurfaces(ic, gc);
-            else if (view == MenuView.Warnings)
-                PaintWarnings(ic, gc);
         }
 
         void PaintHome(IniContext ic, GridContext gc)
@@ -586,21 +549,8 @@ namespace IngameScript
             spt.Add("Colors", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
             spt.Add("Dock blocks", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
             spt.Add("Screens", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
-            if (ic.WarnCount > 0)
-                spt.Add(ic.WarnLine(0), RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
-            spt.Add("Close", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
+            spt.Add("Close (C)", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
             spt.KeepVisible(SelectedRow);
-            spt.DrawTo(gc.LcdsMenu);
-        }
-
-        void PaintWarnings(IniContext ic, GridContext gc)
-        {
-            Sprites spt = new Sprites(ic);
-            int row = 1;
-            for (int i = 0; i < ic.WarnCount; i++)
-                spt.Add(ic.WarnLine(i), RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
-            spt.Add(BackLabel, RowColor(row, ic.SpriteBackgroundColor), RowColor(row, ic.SpriteFontColor));
-            spt.KeepVisible(SelectedRow - 1);
             spt.DrawTo(gc.LcdsMenu);
         }
 
@@ -616,14 +566,12 @@ namespace IngameScript
         {
             int row = 1;
             spt.Add("Flight Systems");
+            spt.Add("Fly to GPS", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
             spt.Add("Cruise control", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
-            if (gc.ShipType != ShipType.Atmo)
-                spt.Add("Fly to orbit", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
             spt.Add("Circumnavigate", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
             spt.Add("Vertical land", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
-            spt.Add("Glide to surface", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
-            spt.Add("Suicide burn", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
-            spt.Add("Fly to GPS", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
+            if (gc.ShipType != ShipType.Atmo)
+                spt.Add("Fly to orbit", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
             if (includeClose)
                 spt.Add(BackLabel, RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
         }
@@ -683,9 +631,7 @@ namespace IngameScript
 
         void PaintColorChannels(IniContext ic, GridContext gc)
         {
-            Color edited = DraftColor();
-            Color sampleBg;
-            Color sampleFg;
+            Color edited = DraftColor(), sampleBg, sampleFg;
             SamplePair(out sampleBg, out sampleFg);
 
             Sprites spt = new Sprites(ic);
@@ -839,9 +785,9 @@ namespace IngameScript
             int index = 0;
             if (dockKind == DockBlockKind.TriggerConnectors)
                 index = 1;
-            else if (dockKind == DockBlockKind.PadConnectors)
-                index = 2;
             else if (dockKind == DockBlockKind.HomeConnector)
+                index = 2;
+            else if (dockKind == DockBlockKind.PadConnectors)
                 index = 3;
 
             index += dir;
@@ -855,9 +801,9 @@ namespace IngameScript
             else if (index == 1)
                 dockKind = DockBlockKind.TriggerConnectors;
             else if (index == 2)
-                dockKind = DockBlockKind.PadConnectors;
-            else
                 dockKind = DockBlockKind.HomeConnector;
+            else
+                dockKind = DockBlockKind.PadConnectors;
             dockKindRow = index + 1;
         }
 
@@ -898,8 +844,6 @@ namespace IngameScript
                 SelectedRow = 5;
             else if (view == MenuView.ScreenSlots)
                 SelectedRow = 6;
-            else if (view == MenuView.Warnings)
-                SelectedRow = 7;
             else
                 SelectedRow = 1;
             view = MenuView.Home;
@@ -907,9 +851,9 @@ namespace IngameScript
 
         void ClampFor(GridContext gc, IniContext ic)
         {
-            int max = HomeCount(ic);
+            int max = 7;
             if (view == MenuView.Flight)
-                max = FlightGpsRow(gc) + 1;
+                max = FlightBackRow(gc);
             else if (view == MenuView.Toggles)
                 max = ToggleValueRows + 1;
             else if (view == MenuView.Numbers)
@@ -932,40 +876,25 @@ namespace IngameScript
                 FillSurfaces(gc);
                 max = surfaceBlocks.Count + 1;
             }
-            else if (view == MenuView.Warnings)
-                max = ic.WarnCount + 1;
             ClampRow(1, max);
         }
 
         static int RunningFlightRow(GridContext gc, SystemBools sb)
         {
-            int row = 1;
-            int selected = 0;
-
-            if (sb.CruiseToggle) selected = row;
-            row++;
-            if (gc.ShipType != ShipType.Atmo)
-            {
-                if (selected == 0 && sb.OrbitToggle) selected = row;
-                row++;
-            }
-            if (selected == 0 && sb.CNavToggle) selected = row;
-            row++;
-            if (selected == 0 && sb.LandToggle) selected = row;
-            row++;
-            if (selected == 0 && sb.GlideToggle) selected = row;
-            row++;
-            if (selected == 0 && sb.SBurnToggle) selected = row;
-            row++;
-            if (selected == 0 && sb.GpsToggle) selected = row;
-            return selected;
+            if (sb.GpsToggle) return 1;
+            if (sb.CruiseToggle) return 2;
+            if (sb.CNavToggle) return 3;
+            if (sb.LandToggle) return 4;
+            if (gc.ShipType != ShipType.Atmo && sb.OrbitToggle) return 5;
+            return 0;
         }
 
-        static int FlightGpsRow(GridContext gc)
+        // Back is the last row of the Flight page. Rows: 1 GPS, 2 Cruise, 3 CNav, 4 Land, 5 Orbit (not Atmo).
+        static int FlightBackRow(GridContext gc)
         {
             if (gc.ShipType != ShipType.Atmo)
-                return 7;
-            return 6;
+                return 6;
+            return 5;
         }
 
         void ClampRow(int min, int max)
@@ -976,7 +905,7 @@ namespace IngameScript
 
         Color RowColor(int row, Color color)
         {
-            double DarkenFactor = 0.2;
+            var DarkenFactor = 0.2;
             return SelectedRow == row ? ColorMap.SelectedColor(color, DarkenFactor) : color;
         }
 
@@ -1027,9 +956,9 @@ namespace IngameScript
             else if (SelectedRow == 2)
                 dockKind = DockBlockKind.TriggerConnectors;
             else if (SelectedRow == 3)
-                dockKind = DockBlockKind.PadConnectors;
-            else if (SelectedRow == 4)
                 dockKind = DockBlockKind.HomeConnector;
+            else if (SelectedRow == 4)
+                dockKind = DockBlockKind.PadConnectors;
             else
                 return false;
 
@@ -1066,8 +995,8 @@ namespace IngameScript
             int row = 1;
             spt.Add("Dock trigger gears", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
             spt.Add("Dock trigger connectors", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
-            spt.Add("Landing pad connectors", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
             spt.Add("Home connector", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
+            spt.Add("Landing pad connectors", RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
             spt.Add(BackLabel, RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
             spt.KeepVisible(SelectedRow);
             spt.DrawTo(gc.LcdsMenu);
@@ -1081,9 +1010,9 @@ namespace IngameScript
             int row = 1;
             for (int i = 0; i < shownBlocks.Count; i++)
             {
-                IMyTerminalBlock block = shownBlocks[i];
-                string name = block == null || block.CustomName == null ? "" : block.CustomName;
-                bool marked = block != null && BlockMarked(block, ic);
+                var block = shownBlocks[i];
+                var name = block == null || block.CustomName == null ? "" : block.CustomName;
+                var marked = block != null && BlockMarked(block, ic);
                 spt.Add(name, BoolSpriteColor(SelectedRow == row, marked), Color.Black);
                 row++;
             }
@@ -1105,7 +1034,7 @@ namespace IngameScript
 
         void ToggleShown(IMyTerminalBlock block, IniContext ic, GridContext gc)
         {
-            if (block == null || block.Closed)
+            if (Hlp.D(block))
                 return;
 
             if (dockKind == DockBlockKind.HomeConnector)
@@ -1130,7 +1059,7 @@ namespace IngameScript
             else if (InConnectorGroup(block.EntityId))
                 return;
 
-            string line = ic.DockTriggerTag ?? "";
+            var line = ic.DockTriggerTag ?? "";
             if (line.Length == 0)
                 return;
             if (StaticConnectorStamp.HasExactLine(block.CustomData ?? "", line))
@@ -1141,12 +1070,11 @@ namespace IngameScript
 
         void TogglePad(IMyTerminalBlock block, IniContext ic, GridContext gc)
         {
-            string pad = ic.LandingPadTag ?? "";
-            string trigger = ic.DockTriggerTag ?? "";
+            string pad = ic.LandingPadTag ?? "", trigger = ic.DockTriggerTag ?? "";
             if (pad.Length == 0)
                 return;
 
-            bool hasPad = StaticConnectorStamp.HasExactLine(block.CustomData ?? "", pad);
+            var hasPad = StaticConnectorStamp.HasExactLine(block.CustomData ?? "", pad);
             if (!hasPad)
             {
                 StaticConnectorStamp.AppendLine(block, pad);
@@ -1160,17 +1088,17 @@ namespace IngameScript
 
         void ToggleHome(IMyShipConnector chosen, GridContext gc)
         {
-            if (chosen == null || chosen.Closed || gc == null || gc.GridTS == null || gc.Me == null)
+            if (Hlp.D(chosen) || gc == null || gc.GridTS == null || gc.Me == null)
                 return;
 
-            string line = IniContext.HomeConnectorTag;
-            bool clear = StaticConnectorStamp.HasExactLine(chosen.CustomData ?? "", line);
+            var line = IniContext.HomeConnectorTag;
+            var clear = StaticConnectorStamp.HasExactLine(chosen.CustomData ?? "", line);
             connectorScan.Clear();
             gc.GridTS.GetBlocksOfType(connectorScan);
             for (int i = 0; i < connectorScan.Count; i++)
             {
-                IMyShipConnector connector = connectorScan[i];
-                if (connector == null || connector.Closed || !connector.IsSameConstructAs(gc.Me))
+                var connector = connectorScan[i];
+                if (Hlp.D(connector) || !connector.IsSameConstructAs(gc.Me))
                     continue;
                 if (clear || connector.EntityId != chosen.EntityId)
                     StaticConnectorStamp.RemoveLine(connector, line);
@@ -1194,7 +1122,7 @@ namespace IngameScript
             if (gc == null || gc.GridTS == null || gc.Me == null || ic == null)
                 return;
 
-            string ignore = ic.IgnoreTag ?? "";
+            var ignore = ic.IgnoreTag ?? "";
             if (dockKind == DockBlockKind.TriggerGears)
             {
                 gearScan.Clear();
@@ -1202,7 +1130,7 @@ namespace IngameScript
                 FillGearGroup(gc, ic.DockTriggerGroup);
                 for (int i = 0; i < gearScan.Count; i++)
                 {
-                    IMyLandingGear gear = gearScan[i];
+                    var gear = gearScan[i];
                     if (!TakeBlock(gear, gc, ignore))
                         continue;
                     if (InGearGroup(gear.EntityId))
@@ -1214,13 +1142,13 @@ namespace IngameScript
 
             connectorScan.Clear();
             gc.GridTS.GetBlocksOfType(connectorScan);
-            bool home = dockKind == DockBlockKind.HomeConnector;
-            string groupName = dockKind == DockBlockKind.PadConnectors ? ic.LandingPadGroup : ic.DockTriggerGroup;
+            var home = dockKind == DockBlockKind.HomeConnector;
+            var groupName = dockKind == DockBlockKind.PadConnectors ? ic.LandingPadGroup : ic.DockTriggerGroup;
             if (!home)
                 FillConnectorGroup(gc, groupName);
             for (int i = 0; i < connectorScan.Count; i++)
             {
-                IMyShipConnector connector = connectorScan[i];
+                var connector = connectorScan[i];
                 if (!TakeBlock(connector, gc, ignore))
                     continue;
                 if (!home && InConnectorGroup(connector.EntityId))
@@ -1231,7 +1159,7 @@ namespace IngameScript
 
         bool TakeBlock(IMyTerminalBlock block, GridContext gc, string ignore)
         {
-            if (block == null || block.Closed || gc.Me == null)
+            if (Hlp.D(block) || gc.Me == null)
                 return false;
             if (!block.IsSameConstructAs(gc.Me))
                 return false;
@@ -1240,20 +1168,20 @@ namespace IngameScript
 
         static bool BlockIgnored(IMyTerminalBlock block, string tag)
         {
-            if (string.IsNullOrEmpty(tag))
+            if (Hlp.E(tag))
                 return false;
-            if (block.CustomName != null && block.CustomName.Contains(tag))
+            if (block.CustomName != null && Hlp.Has(block.CustomName, tag))
                 return true;
-            string data = block.CustomData;
-            return data != null && data.Contains(tag);
+            var data = block.CustomData;
+            return data != null && Hlp.Has(data, tag);
         }
 
         void FillGearGroup(GridContext gc, string groupName)
         {
             gearGroup.Clear();
-            if (gc.GridTS == null || string.IsNullOrEmpty(groupName))
+            if (gc.GridTS == null || Hlp.E(groupName))
                 return;
-            IMyBlockGroup group = gc.GridTS.GetBlockGroupWithName(groupName);
+            var group = gc.GridTS.GetBlockGroupWithName(groupName);
             if (group == null)
                 return;
             group.GetBlocksOfType(gearGroup);
@@ -1262,9 +1190,9 @@ namespace IngameScript
         void FillConnectorGroup(GridContext gc, string groupName)
         {
             connectorGroup.Clear();
-            if (gc.GridTS == null || string.IsNullOrEmpty(groupName))
+            if (gc.GridTS == null || Hlp.E(groupName))
                 return;
-            IMyBlockGroup group = gc.GridTS.GetBlockGroupWithName(groupName);
+            var group = gc.GridTS.GetBlockGroupWithName(groupName);
             if (group == null)
                 return;
             group.GetBlocksOfType(connectorGroup);
@@ -1274,8 +1202,8 @@ namespace IngameScript
         {
             for (int i = 0; i < gearGroup.Count; i++)
             {
-                IMyLandingGear member = gearGroup[i];
-                if (member != null && !member.Closed && member.EntityId == entityId)
+                var member = gearGroup[i];
+                if (!Hlp.D(member) && member.EntityId == entityId)
                     return true;
             }
             return false;
@@ -1285,8 +1213,8 @@ namespace IngameScript
         {
             for (int i = 0; i < connectorGroup.Count; i++)
             {
-                IMyShipConnector member = connectorGroup[i];
-                if (member != null && !member.Closed && member.EntityId == entityId)
+                var member = connectorGroup[i];
+                if (!Hlp.D(member) && member.EntityId == entityId)
                     return true;
             }
             return false;
@@ -1294,7 +1222,7 @@ namespace IngameScript
 
         public void ReleaseScreenMarker()
         {
-            IMyTextSurface previous = markedSurface;
+            var previous = markedSurface;
             markedSurface = null;
             markedBlockId = 0;
             markedIndex = -1;
@@ -1369,8 +1297,8 @@ namespace IngameScript
             int row = 1;
             for (int i = 0; i < surfaceBlocks.Count; i++)
             {
-                IMyTerminalBlock block = surfaceBlocks[i];
-                string name = block == null || block.CustomName == null ? "" : block.CustomName;
+                var block = surfaceBlocks[i];
+                var name = block == null || block.CustomName == null ? "" : block.CustomName;
                 spt.Add(SurfaceLabel(name, surfaceIndexes[i]), RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
             }
             spt.Add(BackLabel, RowColor(row, ic.SpriteBackgroundColor), RowColor(row++, ic.SpriteFontColor));
@@ -1378,21 +1306,20 @@ namespace IngameScript
 
             IMyTextSurface current = null;
             long blockId = 0;
-            int surfaceIndex = -1;
-            int picked = SelectedRow - 1;
+            int surfaceIndex = -1, picked = SelectedRow - 1;
             if (picked >= 0 && picked < surfaceBlocks.Count)
             {
-                IMyTerminalBlock block = surfaceBlocks[picked];
+                var block = surfaceBlocks[picked];
                 surfaceIndex = surfaceIndexes[picked];
-                if (block != null && !block.Closed)
+                if (!Hlp.D(block))
                 {
                     blockId = block.EntityId;
                     current = SurfaceAt(block, surfaceIndex);
                 }
             }
 
-            bool moved = markedIndex != surfaceIndex || markedBlockId != blockId;
-            IMyTextSurface previous = markedSurface;
+            var moved = markedIndex != surfaceIndex || markedBlockId != blockId;
+            var previous = markedSurface;
             markedSurface = current;
             markedBlockId = blockId;
             markedIndex = surfaceIndex;
@@ -1416,18 +1343,18 @@ namespace IngameScript
 
         static string SurfaceLabel(string name, int index)
         {
-            string num = index.ToString();
-            if (string.IsNullOrEmpty(name))
+            var num = index.ToString();
+            if (Hlp.E(name))
                 return num;
             return name + " " + num;
         }
 
         void AssignSurface(IMyTerminalBlock block, int surfaceIndex, IniContext ic, GridContext gc)
         {
-            if (block == null || block.Closed || ic == null || gc == null)
+            if (Hlp.D(block) || ic == null || gc == null)
                 return;
 
-            IMyCockpit cockpit = block as IMyCockpit;
+            var cockpit = block as IMyCockpit;
             if (cockpit != null)
             {
                 gc.WriteCockpitSlot(cockpit, CockpitKey(screenSlot), surfaceIndex);
@@ -1435,12 +1362,12 @@ namespace IngameScript
                 return;
             }
 
-            IMyTextPanel panel = block as IMyTextPanel;
+            var panel = block as IMyTextPanel;
             if (panel == null)
                 return;
 
-            string tag = SlotTag(ic, screenSlot);
-            if (string.IsNullOrEmpty(tag))
+            var tag = SlotTag(ic, screenSlot);
+            if (Hlp.E(tag))
                 return;
             StripTag(gc, panel.EntityId, tag);
             AppendTag(panel, tag);
@@ -1452,7 +1379,7 @@ namespace IngameScript
             if (slot == ScreenSlot.Lcd2)
                 return CockpitSpriteIni.LCD2;
             if (slot == ScreenSlot.Menu)
-                return CockpitSpriteIni.LCDSETTINGS;
+                return CockpitSpriteIni.MENU;
             return CockpitSpriteIni.LCD1;
         }
 
@@ -1467,15 +1394,15 @@ namespace IngameScript
 
         void StripTag(GridContext gc, long keepId, string tag)
         {
-            if (gc.GridTS == null || gc.Me == null || string.IsNullOrEmpty(tag))
+            if (gc.GridTS == null || gc.Me == null || Hlp.E(tag))
                 return;
 
             tagScan.Clear();
             gc.GridTS.GetBlocksOfType(tagScan);
             for (int i = 0; i < tagScan.Count; i++)
             {
-                IMyTerminalBlock block = tagScan[i];
-                if (block == null || block.Closed || block.EntityId == keepId)
+                var block = tagScan[i];
+                if (Hlp.D(block) || block.EntityId == keepId)
                     continue;
                 if (block is IMyCockpit)
                     continue;
@@ -1487,8 +1414,8 @@ namespace IngameScript
 
         static void AppendTag(IMyTerminalBlock block, string tag)
         {
-            string name = block.CustomName ?? "";
-            if (name.Contains(tag))
+            var name = block.CustomName ?? "";
+            if (Hlp.Has(name, tag))
                 return;
             if (name.Length == 0)
                 block.CustomName = tag;
@@ -1498,13 +1425,12 @@ namespace IngameScript
 
         static void RemoveTag(IMyTerminalBlock block, string tag)
         {
-            string name = block.CustomName ?? "";
-            bool changed = false;
-            int at = name.IndexOf(tag);
+            var name = block.CustomName ?? "";
+            var changed = false;
+            int at = name.IndexOf(tag, Hlp.OC);
             while (at >= 0)
             {
-                int cut = at;
-                int len = tag.Length;
+                int cut = at, len = tag.Length;
                 if (cut > 0 && name[cut - 1] == ' ')
                 {
                     cut--;
@@ -1512,7 +1438,7 @@ namespace IngameScript
                 }
                 name = name.Remove(cut, len);
                 changed = true;
-                at = name.IndexOf(tag);
+                at = name.IndexOf(tag, Hlp.OC);
             }
             if (changed)
                 block.CustomName = name;
@@ -1529,10 +1455,10 @@ namespace IngameScript
             gc.GridTS.GetBlocksOfType<IMyTextSurfaceProvider>(providerScan);
             for (int i = 0; i < providerScan.Count; i++)
             {
-                IMyTerminalBlock block = providerScan[i];
-                if (block == null || block.Closed || !block.IsSameConstructAs(gc.Me))
+                var block = providerScan[i];
+                if (Hlp.D(block) || !block.IsSameConstructAs(gc.Me))
                     continue;
-                IMyTextSurfaceProvider provider = block as IMyTextSurfaceProvider;
+                var provider = block as IMyTextSurfaceProvider;
                 if (provider == null)
                     continue;
                 for (int s = 0; s < provider.SurfaceCount; s++)
@@ -1547,7 +1473,7 @@ namespace IngameScript
 
         static IMyTextSurface SurfaceAt(IMyTerminalBlock block, int surfaceIndex)
         {
-            IMyTextSurfaceProvider provider = block as IMyTextSurfaceProvider;
+            var provider = block as IMyTextSurfaceProvider;
             if (provider == null || surfaceIndex < 0 || surfaceIndex >= provider.SurfaceCount)
                 return null;
             return provider.GetSurface(surfaceIndex);

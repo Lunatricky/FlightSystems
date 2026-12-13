@@ -1,10 +1,12 @@
 ﻿using IngameScript.Enums;
 using Sandbox.ModAPI.Ingame;
+using Sandbox.ModAPI.Interfaces;
 using SpaceEngineers.Game.ModAPI.Ingame;
 using System;
 using System.Collections.Generic;
 using System.Text;
 using VRage.Game;
+using VRage.Game.ModAPI.Ingame.Utilities;
 using VRage.Game.GUI.TextPanel;
 using VRageMath;
 
@@ -18,59 +20,64 @@ namespace IngameScript.Domain
         IMyGridTerminalSystem gridTS;
         IMyProgrammableBlock me;
 
-        string gridName;
-        string ignoreTag;
-        string lcd1Tag;
-        string lcd2Tag;
-        string lcdMenuTag;
-        string cockpitTag;
-        string backupTag;
+        string gridName,
+            ignoreTag,
+            lcd1Tag,
+            lcd2Tag,
+            lcdMenuTag,
+            cockpitTag,
+            backupTag;
 
-        readonly Dictionary<long, CockpitSpriteIni> cockpitSpriteInis = new Dictionary<long, CockpitSpriteIni>();
+        Dictionary<long, CockpitSpriteIni> cockpitSpriteInis = new Dictionary<long, CockpitSpriteIni>();
         bool cockpitIniChanged;
+        public SurfaceSnap Snaps;
 
-        readonly StringBuilder errorMessage;
+        StringBuilder errorMessage;
 
-        double centerGridHeight;
-        double bottomGridHeight;
-        double gridHeight;
-        double gridLength;
+        double gridHeight,
+            gridLength;
 
         IMyRemoteControl controller;
         IMyBatteryBlock backupBattery;
 
         ShipType shipType;
 
-        List<IMyTerminalBlock> unfilteredBlocks = new List<IMyTerminalBlock>();
-        List<IMyFunctionalBlock> controlledBlocks = new List<IMyFunctionalBlock>();
-        List<IMyFunctionalBlock> controlledToolBlocks = new List<IMyFunctionalBlock>();
+        List<IMyFunctionalBlock> controlledBlocks = new List<IMyFunctionalBlock>(),
+            controlledToolBlocks = new List<IMyFunctionalBlock>();
         List<IMyShipConnector> connectors = new List<IMyShipConnector>();
         List<IMyLandingGear> gears = new List<IMyLandingGear>();
-        List<IMyGasTank> tanks = new List<IMyGasTank>();
-        List<IMyGasTank> h2Tanks = new List<IMyGasTank>();
+        List<IMyGasTank> tanks = new List<IMyGasTank>(),
+            h2Tanks = new List<IMyGasTank>();
         List<IMyBatteryBlock> batteries = new List<IMyBatteryBlock>();
         List<IMyRadioAntenna> antennas = new List<IMyRadioAntenna>();
-        List<IMyShipController> controllers = new List<IMyShipController>();
-        List<IMyShipController> cockpits = new List<IMyShipController>();
+        List<IMyShipController> controllers = new List<IMyShipController>(),
+            cockpits = new List<IMyShipController>();
 
-        List<IMyThrust> thrusters = new List<IMyThrust>();
-        List<IMyThrust> breakingThrusters = new List<IMyThrust>();
-        List<IMyThrust> forwardThrusters = new List<IMyThrust>();
-        List<IMyThrust> upwardThrusters = new List<IMyThrust>(); 
-        List<IMyThrust> ionThrusters = new List<IMyThrust>();
-        List<IMyThrust> atmoThrusters = new List<IMyThrust>();
-        List<IMyThrust> hydroThrusters = new List<IMyThrust>();
+        List<IMyThrust> thrusters = new List<IMyThrust>(),
+            breakingThrusters = new List<IMyThrust>(),
+            forwardThrusters = new List<IMyThrust>(),
+            upwardThrusters = new List<IMyThrust>(),
+            ionThrusters = new List<IMyThrust>(),
+            atmoThrusters = new List<IMyThrust>(),
+            hydroThrusters = new List<IMyThrust>();
 
         List<IMyGyro> gyros = new List<IMyGyro>();
-        readonly List<IMyCameraBlock> cameras = new List<IMyCameraBlock>();
-        readonly List<long> ownGridIds = new List<long>();
+        List<IMyCameraBlock> cameras = new List<IMyCameraBlock>();
+        List<long> ownGridIds = new List<long>();
         IMyCameraBlock rayCamera;
 
 
 
-        List<IMyTextSurface> lcds1 = new List<IMyTextSurface>();
-        List<IMyTextSurface> lcds2 = new List<IMyTextSurface>();
-        List<IMyTextSurface> lcdsMenu = new List<IMyTextSurface>();
+        List<IMyTextSurface> lcds1 = new List<IMyTextSurface>(),
+            lcds2 = new List<IMyTextSurface>(),
+            lcdsMenu = new List<IMyTextSurface>();
+        IniContext screenIni;
+        bool sawMenuColor,
+            sawLcd1Color;
+        Color menuFont,
+            menuBack,
+            lcd1Font,
+            lcd1Back;
 
         List<IMyTextSurface> surfaces = new List<IMyTextSurface>();
 
@@ -80,21 +87,26 @@ namespace IngameScript.Domain
             GridTS = grid;
             Me = me;
             IsLG = Me.CubeGrid.GridSizeEnum == MyCubeSize.Large;
-            string tempGridName = Me.CubeGrid.CustomName;
-            if (!string.IsNullOrWhiteSpace(tempGridName) && !tempGridName.Contains(" Grid "))
+            var tempGridName = Me.CubeGrid.CustomName;
+            if (!Hlp.W(tempGridName) && !tempGridName.Contains(" Grid "))
                 GridName = tempGridName;
             else GridName = "temp";
         }
 
         public void Setup(IniContext ic)
         {
-            List<IMyTerminalBlock> blocks = new List<IMyTerminalBlock>();
+            screenIni = ic;
+            var blocks = new List<IMyTerminalBlock>();
 
             Controllers.Clear();
             Cockpits.Clear();
             Controller = null;
+            ErrorMessage.Clear();
 
             Thrusters.Clear();
+            ionThrusters.Clear();
+            atmoThrusters.Clear();
+            hydroThrusters.Clear();
             Gyros.Clear();
             Gears.Clear();
             cameras.Clear();
@@ -112,61 +124,55 @@ namespace IngameScript.Domain
 
             GetSameConstructBlocks(blocks, ignoreTag);
 
-            foreach (IMyTerminalBlock block in blocks)
+            foreach (var block in blocks)
             {
                 RememberGrid(block.CubeGrid.EntityId);
 
                 if (IsBlockType<IMyRemoteControl>(block) != null)
                 {
-                    IMyRemoteControl remote = (IMyRemoteControl)block;
-                    remote.ControlThrusters = true;
-                    remote.IsMainCockpit = false;
-                    if (Controller == null && remote.CustomName.Contains(ic.ControllerTag.ToLower()))
+                    var remote = (IMyRemoteControl)block;
+                    remote.SetValueBool("ControlThrusters", true);
+                    remote.SetValueBool("MainCockpit", false);
+                    var remoteName = remote.CustomName;
+                    if (Controller == null && remoteName != null && remoteName.IndexOf(ic.ControllerTag, Hlp.OC) >= 0)
                         Controller = remote;
                     Controllers.Add(remote);
                 }
                 else if (IsBlockType<IMyCockpit>(block) != null)
                 {
-                    IMyCockpit cockpit = (IMyCockpit)block;
+                    var cockpit = (IMyCockpit)block;
                     if (cockpit.CanControlShip)
                     {
-                        cockpit.ControlThrusters = true;
-                        cockpit.IsMainCockpit = false;
+                        cockpit.SetValueBool("ControlThrusters", true);
+                        cockpit.SetValueBool("MainCockpit", false);
                         Cockpits.Add(cockpit);
                         Controllers.Add(cockpit);
                     }
                 }
                 else if (IsBlockType<IMyThrust>(block) != null)
                 {
+                    if (block.CubeGrid != Me.CubeGrid) continue;
                     Add(Thrusters, block); 
                     
-                    string subtypeName = block.BlockDefinition.SubtypeName.ToLower();
-
+                    var subtypeName = block.BlockDefinition.SubtypeName.ToLower();
                     if (subtypeName.Contains("ion")) Add(ionThrusters, block);
                     else if (subtypeName.Contains("atmo")) Add(atmoThrusters, block);
                     else if (subtypeName.Contains("hydro")) Add(hydroThrusters, block);
                 }
                 else if (IsBlockType<IMyGyro>(block) != null)
                 {
+                    if (block.CubeGrid != Me.CubeGrid) continue;
                     Add(Gyros, block);
                 }
                 else if (IsBlockType<IMyLandingGear>(block) != null)
-                {
                     Add(Gears, block);
-                }
                 else if (IsBlockType<IMyCameraBlock>(block) != null)
-                {
                     cameras.Add((IMyCameraBlock)block);
-                }
                 else if (ic.ControlAntennas && IsBlockType<IMyRadioAntenna>(block) != null)
                 {
-                    IMyRadioAntenna antenna = (IMyRadioAntenna)block;
+                    var antenna = (IMyRadioAntenna)block;
                     Antennas.Add(antenna);
-                    if (string.IsNullOrEmpty(antenna.HudText)) antenna.HudText = GridName;
-                }
-                else
-                {
-                    unfilteredBlocks.Add(block);
+                    if (Hlp.E(antenna.HudText)) antenna.HudText = GridName;
                 }
             }
 
@@ -197,8 +203,8 @@ namespace IngameScript.Domain
             else if (AtmoThrusters.Count + HydroThrusters.Count == 0) ShipType = ShipType.Space;
             else ShipType = ShipType.Interplanetary;
 
-            string tempGridName = Me.CubeGrid.CustomName;
-            if (!string.IsNullOrWhiteSpace(tempGridName) && !tempGridName.Contains(" Grid "))
+            var tempGridName = Me.CubeGrid.CustomName;
+            if (!Hlp.W(tempGridName) && !tempGridName.Contains(" Grid "))
                 GridName = tempGridName;
             else GridName = ShipType.ToString();
 
@@ -224,12 +230,12 @@ namespace IngameScript.Domain
             IMyCameraBlock forward = null;
             for (int i = 0; i < cameras.Count; i++)
             {
-                IMyCameraBlock cam = cameras[i];
-                if (cam == null || cam.Closed)
+                var cam = cameras[i];
+                if (Hlp.D(cam))
                     continue;
 
-                string name = cam.CustomName ?? "";
-                if (!string.IsNullOrEmpty(tag) && name.Contains(tag))
+                var name = cam.CustomName ?? "";
+                if (!Hlp.E(tag) && Hlp.Has(name, tag))
                 {
                     rayCamera = cam;
                     break;
@@ -248,17 +254,17 @@ namespace IngameScript.Domain
         // Same ray tag. Already facing gravity, within RaycastConeLimit radians. Do not aim the forward camera.
         public IMyCameraBlock FindDownCamera(string tag, Vector3D gravity)
         {
-            if (string.IsNullOrEmpty(tag) || gravity.LengthSquared() < 1e-6)
+            if (Hlp.E(tag) || gravity.LengthSquared() < 1e-6)
                 return null;
 
-            Vector3D down = Vector3D.Normalize(gravity);
+            var down = Vector3D.Normalize(gravity);
             for (int i = 0; i < cameras.Count; i++)
             {
-                IMyCameraBlock cam = cameras[i];
-                if (cam == null || cam.Closed || !cam.Enabled || !cam.IsFunctional)
+                var cam = cameras[i];
+                if (Hlp.D(cam) || !cam.Enabled || !cam.IsFunctional)
                     continue;
-                string name = cam.CustomName ?? "";
-                if (!name.Contains(tag))
+                var name = cam.CustomName ?? "";
+                if (!Hlp.Has(name, tag))
                     continue;
                 if (cam.WorldMatrix.Forward.Dot(down) + 1e-3 >= Math.Cos(cam.RaycastConeLimit))
                     return cam;
@@ -280,8 +286,8 @@ namespace IngameScript.Domain
         {
             ErrorMessage.AppendLine("===============================");
             ErrorMessage.AppendLine("No Remote Control block found!");
-            ErrorMessage.AppendLine("Place a RC on the grid facing forward.");
-            ErrorMessage.AppendLine("Or name a RC with Reference in it's name, facing forward, in case you need RCs in different directions.");
+            ErrorMessage.AppendLine("Place a RC on the grid facing forward, or name a RC with Reference in it's name,");
+            ErrorMessage.AppendLine("facing forward, in case you need RCs in different directions.");
             ErrorMessage.AppendLine("===============================");
         }
 
@@ -305,21 +311,12 @@ namespace IngameScript.Domain
 
         void ReloadGridHeight()
         {
-            Vector3D gravityDir = Vector3D.Normalize(Controller.GetNaturalGravity());
+            var up = Base6Directions.GetIntVector(Controller.Orientation.Up);
+            var size = Me.CubeGrid.Max - Me.CubeGrid.Min + Vector3I.One;
+            int blocks = Math.Abs(size.X * up.X + size.Y * up.Y + size.Z * up.Z);
+            GridHeight = blocks * Me.CubeGrid.GridSize;
 
-            Vector3D center = Me.CubeGrid.WorldVolume.Center;
-            Vector3D shipBottom = VectorHelper.GetLowestPoint(this);
-
-            // project onto gravity vector
-            centerGridHeight = center.Dot(gravityDir);
-            bottomGridHeight = shipBottom.Dot(gravityDir);
-
-            // height difference along gravity
-            GridHeight = Math.Abs(centerGridHeight - bottomGridHeight);
-
-            GridHeight = IsLG ? GridHeight * 2.5 : GridHeight * 0.5;
-
-            Vector3D gravity = Controller.GetNaturalGravity();
+            var gravity = Controller.GetNaturalGravity();
             if (gravity.LengthSquared() < 1e-6)
             {
                 GridLength = 0;
@@ -327,8 +324,8 @@ namespace IngameScript.Domain
             }
 
             // Length along forward, once per grid reload. Tick clearance must not rebuild the box.
-            BoundingBoxD box = Me.CubeGrid.WorldAABB;
-            GridLength = 2 * Math.Abs(box.HalfExtents.Dot(Controller.WorldMatrix.Forward));
+            var fwd = Base6Directions.GetIntVector(Controller.Orientation.Forward);
+            GridLength = Math.Abs(size.X * fwd.X + size.Y * fwd.Y + size.Z * fwd.Z) * Me.CubeGrid.GridSize;
         }
 
         void ReloadThrusters()
@@ -360,30 +357,28 @@ namespace IngameScript.Domain
             lcdProviders.Clear();
             GridTS.GetBlocksOfType<IMyTextSurfaceProvider>(lcdProviders, b => b.IsSameConstructAs(Me));
 
-            foreach (IMyTerminalBlock block in lcdProviders)
+            foreach (var block in lcdProviders)
             {
-                IMyTextPanel panel = block as IMyTextPanel;
-                if (panel != null)
+                var panel = block as IMyTextPanel;
+                if (panel != null && !panel.Enabled)
                     panel.Enabled = true;
             }
         }
-
-        public bool CockpitIniChanged => cockpitIniChanged;
 
         public bool SyncTaggedCockpitIni()
         {
             cockpitIniChanged = false;
             FetchLcdProviders();
 
-            List<long> seenCockpits = new List<long>();
-            foreach (IMyTerminalBlock block in lcdProviders)
+            var seenCockpits = new List<long>();
+            foreach (var block in lcdProviders)
             {
-                IMyCockpit cockpit = block as IMyCockpit;
+                var cockpit = block as IMyCockpit;
                 if (cockpit == null)
                     continue;
 
-                string name = block.CustomName ?? "";
-                if (string.IsNullOrEmpty(cockpitTag) || !name.Contains(cockpitTag))
+                var name = block.CustomName ?? "";
+                if (Hlp.E(cockpitTag) || !Hlp.Has(name, cockpitTag))
                     continue;
 
                 seenCockpits.Add(cockpit.EntityId);
@@ -399,21 +394,23 @@ namespace IngameScript.Domain
             Lcds1.Clear();
             Lcds2.Clear();
             lcdsMenu.Clear();
+            sawMenuColor = false;
+            sawLcd1Color = false;
             cockpitIniChanged = false;
 
             FetchLcdProviders();
 
-            List<long> seenCockpits = new List<long>();
+            var seenCockpits = new List<long>();
 
-            foreach (IMyTerminalBlock block in lcdProviders)
+            foreach (var block in lcdProviders)
             {
-                IMyTextSurfaceProvider provider = (IMyTextSurfaceProvider)block;
-                string name = block.CustomName ?? "";
+                var provider = (IMyTextSurfaceProvider)block;
+                var name = block.CustomName ?? "";
 
-                IMyCockpit cockpit = block as IMyCockpit;
+                var cockpit = block as IMyCockpit;
                 if (cockpit != null)
                 {
-                    if (!string.IsNullOrEmpty(cockpitTag) && name.Contains(cockpitTag))
+                    if (!Hlp.E(cockpitTag) && Hlp.Has(name, cockpitTag))
                     {
                         seenCockpits.Add(cockpit.EntityId);
                         BindTaggedCockpit(cockpit);
@@ -421,9 +418,9 @@ namespace IngameScript.Domain
                     continue;
                 }
 
-                bool tagged1 = !string.IsNullOrEmpty(lcd1Tag) && name.Contains(lcd1Tag);
-                bool tagged2 = !string.IsNullOrEmpty(lcd2Tag) && name.Contains(lcd2Tag);
-                bool taggedS = !string.IsNullOrEmpty(lcdMenuTag) && name.Contains(lcdMenuTag);
+                var tagged1 = !Hlp.E(lcd1Tag) && Hlp.Has(name, lcd1Tag);
+                var tagged2 = !Hlp.E(lcd2Tag) && Hlp.Has(name, lcd2Tag);
+                var taggedS = !Hlp.E(lcdMenuTag) && Hlp.Has(name, lcdMenuTag);
 
                 if (tagged1 || tagged2 || taggedS)
                 {
@@ -437,15 +434,74 @@ namespace IngameScript.Domain
 
             lcdsMenu.Add(Me.GetSurface(0));
 
+            if (screenIni != null)
+            {
+                if (sawMenuColor)
+                    screenIni.SeedScreenColors(menuFont, menuBack);
+                else if (sawLcd1Color)
+                    screenIni.SeedScreenColors(lcd1Font, lcd1Back);
+            }
+
             CleanSurfaces(Lcds1);
             CleanSurfaces(Lcds2);
             CleanSurfaces(lcdsMenu);
             return this;
         }
 
+        // Menu on the occupied seat only. Menu=: missing key = -1 auto (surface 0 while open),
+        // n = that surface while open, empty = never on this seat. Replaces lcdsMenu for this
+        // session when the seat is used (ReloadLCDs restores tags / PB screen).
+        public bool BindOccupiedMenuSeat(IMyShipController seat)
+        {
+            var sp = seat as IMyTextSurfaceProvider;
+            if (seat == null || sp == null || sp.SurfaceCount <= 0)
+            {
+                ReleaseBorrowed();
+                if (lcdsMenu.Count == 0)
+                    lcdsMenu.Add(Me.GetSurface(0));
+                return false;
+            }
+
+            int menuVal = CockpitSpriteIni.ReadMenuSlot(seat.CustomData ?? "", sp.SurfaceCount);
+            if (menuVal == -2)
+            {
+                ReleaseBorrowed();
+                if (lcdsMenu.Count == 0)
+                    lcdsMenu.Add(Me.GetSurface(0));
+                CleanSurfaces(lcdsMenu);
+                return lcdsMenu.Count > 0;
+            }
+
+            int slot = menuVal == -1 ? 0 : menuVal;
+            var surface = (slot >= 0 && slot < sp.SurfaceCount) ? sp.GetSurface(slot) : null;
+            if (surface == null)
+            {
+                ReleaseBorrowed();
+                if (lcdsMenu.Count == 0)
+                    lcdsMenu.Add(Me.GetSurface(0));
+                return false;
+            }
+
+            if (Snaps != null)
+                Snaps.Borrow(seat.EntityId, slot, surface, GridTS);
+
+            lcdsMenu.Clear();
+            AddSurface(sp, slot, lcdsMenu, true);
+            if (lcdsMenu.Count == 0)
+                lcdsMenu.Add(surface);
+            CleanSurfaces(lcdsMenu);
+            return lcdsMenu.Count > 0;
+        }
+
+        public void ReleaseBorrowed()
+        {
+            if (Snaps != null)
+                Snaps.ReleaseAll(GridTS);
+        }
+
         public void WriteCockpitSlot(IMyCockpit cockpit, string key, int index)
         {
-            if (cockpit == null || cockpit.Closed)
+            if (Hlp.D(cockpit))
                 return;
             GetCockpitSpriteIni(cockpit).WriteSlot(cockpit, key, index);
         }
@@ -466,8 +522,7 @@ namespace IngameScript.Domain
             CockpitSpriteIni cfg = GetCockpitSpriteIni(cockpit);
             cockpitIniChanged |= cfg.Sync(cockpit);
 
-            int surfaceCount = cockpit.SurfaceCount;
-            int index;
+            int surfaceCount = cockpit.SurfaceCount, index;
             if (CockpitSpriteIni.TryParseSlot(cfg.Lcd1, surfaceCount, out index))
                 AddSurface(cockpit, index, Lcds1, true);
             if (CockpitSpriteIni.TryParseSlot(cfg.Lcd2, surfaceCount, out index))
@@ -481,8 +536,8 @@ namespace IngameScript.Domain
             if (cockpitSpriteInis.Count == seen.Count)
                 return;
 
-            List<long> remove = new List<long>();
-            foreach (KeyValuePair<long, CockpitSpriteIni> kv in cockpitSpriteInis)
+            var remove = new List<long>();
+            foreach (var kv in cockpitSpriteInis)
             {
                 if (!seen.Contains(kv.Key))
                     remove.Add(kv.Key);
@@ -498,42 +553,39 @@ namespace IngameScript.Domain
             GridTS.GetBlocksOfType(providers, p =>
                 ((IMyTerminalBlock)p).IsSameConstructAs(Me));
 
-            foreach (IMyTextSurfaceProvider provider in providers)
+            foreach (var provider in providers)
             {
-                IMyTerminalBlock block = (IMyTerminalBlock)provider;
-                string name = block.CustomName ?? "";
-                string data = block.CustomData ?? "";
-                if (!string.IsNullOrEmpty(ignoreTag) &&
-                    (name.Contains(ignoreTag) || data.Contains(ignoreTag)))
+                var block = (IMyTerminalBlock)provider;
+                string name = block.CustomName ?? "", data = block.CustomData ?? "";
+                if (!Hlp.E(ignoreTag) && (Hlp.Has(name, ignoreTag) || Hlp.Has(data, ignoreTag)) && block != Me)
                     continue;
 
-                IMyTextPanel panel = block as IMyTextPanel;
-                if (panel != null)
+                var panel = block as IMyTextPanel;
+                if (panel != null && !panel.Enabled)
                     panel.Enabled = true;
-
                 for (int i = 0; i < provider.SurfaceCount; i++)
                 {
-                    IMyTextSurface s = provider.GetSurface(i);
+                    var s = provider.GetSurface(i);
                     if (s == null) continue;
-                    PaintCockpitOrLcd(s, ic);
+                    PaintLCD(s, ic);
                 }
             }
             return this;
         }
 
-        static void PaintCockpitOrLcd(IMyTextSurface s, IniContext ic)
+        static void PaintLCD(IMyTextSurface s, IniContext ic)
         {
-            string n = s.Name ?? "";
-            Color bg = (ic.TransparentLCD && n.ToLower().Contains("transparent"))
+            var n = s.Name ?? "";
+            var bg = (ic.TransparentLCD && n.ToLower().Contains("transparent"))
                 ? Color.Black
                 : ic.LcdBackgroundColor;
-            Color fg = ic.LcdFontColor;
+            var fg = ic.LcdFontColor;
 
             // Do not toggle ContentType: TEXT→SCRIPT→restore blanks cockpit/PB sprite surfaces.
-            s.BackgroundColor = bg;
-            s.FontColor = fg;
-            s.ScriptBackgroundColor = bg;
-            s.ScriptForegroundColor = fg;
+            if (s.BackgroundColor != bg) s.BackgroundColor = bg;
+            if (s.FontColor != fg) s.FontColor = fg;
+            if (s.ScriptBackgroundColor != bg) s.ScriptBackgroundColor = bg;
+            if (s.ScriptForegroundColor != fg) s.ScriptForegroundColor = fg;
         }
 
         void AddAllSurfaces(IMyTextSurfaceProvider provider, List<IMyTextSurface> dest, bool setupSurface)
@@ -544,14 +596,30 @@ namespace IngameScript.Domain
 
         void AddSurface(IMyTextSurfaceProvider provider, int index, List<IMyTextSurface> dest, bool setupSurface)
         {
-            IMyTextSurface surface = provider.GetSurface(index);
+            var surface = provider.GetSurface(index);
             if (surface == null) return;
+
+            if (screenIni != null && screenIni.NeedsColorSeed)
+            {
+                if (dest == lcdsMenu && !sawMenuColor)
+                {
+                    menuFont = surface.FontColor;
+                    menuBack = surface.BackgroundColor;
+                    sawMenuColor = true;
+                }
+                else if (dest == lcds1 && !sawLcd1Color)
+                {
+                    lcd1Font = surface.FontColor;
+                    lcd1Back = surface.BackgroundColor;
+                    sawLcd1Color = true;
+                }
+            }
 
             if (setupSurface) SetupSurface(surface);
             dest.Add(surface);
         }
 
-        public static IMyTextSurface SetupSurface(IMyTextSurface surface, float fontSize = 1.7f)
+        static IMyTextSurface SetupSurface(IMyTextSurface surface, float fontSize = 1.7f)
         {
             if (PaintAsText)
             {
@@ -560,11 +628,11 @@ namespace IngameScript.Domain
                 return surface;
             }
 
-            surface.ContentType = ContentType.SCRIPT;
-            surface.Script = "";
-            surface.Font = "DEBUG";
-            surface.FontSize = fontSize;
-            surface.Alignment = TextAlignment.LEFT;
+            if (surface.ContentType != ContentType.SCRIPT) surface.ContentType = ContentType.SCRIPT;
+            if (surface.Script != "") surface.Script = "";
+            if (surface.Font != "DEBUG") surface.Font = "DEBUG";
+            if (surface.FontSize != fontSize) surface.FontSize = fontSize;
+            if (surface.Alignment != TextAlignment.LEFT) surface.Alignment = TextAlignment.LEFT;
             return surface;
         }
 
@@ -577,23 +645,15 @@ namespace IngameScript.Domain
             return this;
         }
 
-        public GridContext ReloadTanks()
-        {
-            GetSameConstructBlocks(Tanks, ignoreTag);
-
-            return this;
-        }
-
         public GridContext ReloadH2Tanks()
         {
             GetSameConstructBlocks(Tanks, ignoreTag);
+            H2Tanks.Clear();
 
-            foreach (IMyGasTank tank in Tanks)
+            foreach (var tank in Tanks)
             {
                 if (IsHydrogenTank(tank))
-                {
                     H2Tanks.Add(tank);
-                }
             }
             return this;
         }
@@ -603,11 +663,11 @@ namespace IngameScript.Domain
             GetSameConstructBlocks(Batteries, ignoreTag);
 
             // Backup Battery
-            if (BackupBattery == null || BackupBattery.Closed)
+            if (Hlp.D(BackupBattery))
             {
                 foreach (var battery in Batteries)
                 {
-                    if (!battery.Closed && battery.CustomName.ToLower().Contains(backupTag.ToLower()))
+                    if (!Hlp.D(battery) && battery.CustomName.ToLower().Contains(backupTag.ToLower()))
                     {
                         BackupBattery = battery;
                         break;
@@ -616,7 +676,7 @@ namespace IngameScript.Domain
                 Batteries.Remove(BackupBattery);
             }
 
-            if ((BackupBattery == null || BackupBattery.Closed) && Batteries.Count > 1)
+            if ((Hlp.D(BackupBattery)) && Batteries.Count > 1)
             { 
                 foreach (var battery in Batteries)
                 {
@@ -636,82 +696,53 @@ namespace IngameScript.Domain
         {
             ControlledBlocks.Clear();
 
-            IMyBlockGroup group = GridTS.GetBlockGroupWithName(dockGroupTag);
-
-            if (ControlledBlocks.Count == 0 && group != null)
+            var group = GridTS.GetBlockGroupWithName(dockGroupTag);
+            if (group != null)
             {
-                List<IMyFunctionalBlock> blocksGroup = new List<IMyFunctionalBlock>();
+                var blocksGroup = new List<IMyFunctionalBlock>();
                 group.GetBlocksOfType(blocksGroup);
                 ControlledBlocks.AddList(blocksGroup);
+                return this;
             }
-            else
+
+            // One scan for every controlled type and the override tag, then a type check per block.
+            ControlledToolBlocks.Clear();
+            var all = new List<IMyFunctionalBlock>();
+            GridTS.GetBlocksOfType(all, x => x.IsSameConstructAs(Me));
+            foreach (var b in all)
             {
-                ReloadControlledBlocks();
-                ControlledBlocks.AddList(ReloadOverrideGroup(overrideBlockTag));
-                ControlledBlocks.Remove(Me);
+                if (b == Me)
+                    continue;
+
+                var name = b.CustomName;
+                var data = b.CustomData;
+                bool ok = !Hlp.Has(name, ignoreTag) && !Hlp.Has(data, ignoreTag) && !Hlp.Has(name, lcdMenuTag),
+                    tool = b is IMyShipToolBase,
+                    ov = !data.Contains("Flight Systems") && (Hlp.Has(name, overrideBlockTag) || Hlp.Has(data, overrideBlockTag));
+                if (ok && tool)
+                    ControlledToolBlocks.Add(b);
+                if (ov || ok && !tool && (b is IMyThrust || b is IMyMechanicalConnectionBlock || b is IMyReflectorLight
+                    || b is IMySearchlight || b is IMySensorBlock || b is IMyLaserAntenna || b is IMyRadioAntenna
+                    || b is IMyBeacon || b is IMyOreDetector || b is IMyTextPanel || b is IMyEmotionControllerBlock
+                    || b is IMyProgrammableBlock))
+                    ControlledBlocks.Add(b);
             }
+
             return this;
         }
-
-        List<IMyFunctionalBlock> ReloadOverrideGroup(string overrideBlockTag)
-        {
-            List<IMyFunctionalBlock> OverrideBlocks = new List<IMyFunctionalBlock>();
-            GridTS.GetBlocksOfType(OverrideBlocks, block =>
-                block.IsSameConstructAs(Me) && (!block.CustomData.Contains("Flight Systems")) &&
-                (block.CustomName.Contains(overrideBlockTag) || block.CustomData.Contains(overrideBlockTag))
-                //TODO improve this!
-            );
-            return OverrideBlocks;
-        }
-
         void SetConnectors()
         {
-            foreach (IMyShipConnector connector in Connectors)
+            foreach (var connector in Connectors)
             {
                 connector.IsParkingEnabled = false;
                 connector.PullStrength = 0.00005f;
             }
         }
 
-        void ReloadControlledBlocks()
-        {
-            ControlledBlocks.Clear();
-            ControlledToolBlocks.Clear();
-
-            AddBlocks<IMyShipToolBase>(ControlledToolBlocks);
-            AddBlocks<IMyThrust>(ControlledBlocks);
-            AddBlocks<IMyMechanicalConnectionBlock>(ControlledBlocks);
-            AddBlocks<IMyReflectorLight>(ControlledBlocks);
-            AddBlocks<IMySearchlight>(ControlledBlocks);
-            AddBlocks<IMySensorBlock>(ControlledBlocks);
-            AddBlocks<IMyLaserAntenna>(ControlledBlocks);
-            AddBlocks<IMyRadioAntenna>(ControlledBlocks);
-            AddBlocks<IMyBeacon>(ControlledBlocks);
-            AddBlocks<IMyOreDetector>(ControlledBlocks);
-            AddBlocks<IMyTextPanel>(ControlledBlocks);
-            AddBlocks<IMyEmotionControllerBlock>(ControlledBlocks);
-            AddBlocks<IMyProgrammableBlock>(ControlledBlocks);
-        }
-
-        void AddBlocks<T>(List<IMyFunctionalBlock> blocks) where T : class, IMyFunctionalBlock
-        {
-            var tempList = new List<T>();
-
-            GridTS.GetBlocksOfType(tempList, tempBlock =>
-                tempBlock.IsSameConstructAs(Me) &&
-                !tempBlock.CustomName.Contains(ignoreTag) &&
-                !tempBlock.CustomData.Contains(ignoreTag) &&
-                !tempBlock.CustomName.Contains(lcdMenuTag)
-            );
-
-            foreach (var block in tempList)
-                blocks.Add(block);
-        }
-
         bool IsHydrogenTank(IMyGasTank tank)
         {
             return tank.BlockDefinition.SubtypeName
-                .IndexOf("Hydrogen", StringComparison.OrdinalIgnoreCase) >= 0;
+                .IndexOf("Hydrogen", Hlp.OC) >= 0;
         }
 
         public ShipType ShipType
@@ -807,7 +838,7 @@ namespace IngameScript.Domain
             }
         }
 
-        public IMyBatteryBlock BackupBattery
+        IMyBatteryBlock BackupBattery
         {
             get
             {
@@ -820,10 +851,10 @@ namespace IngameScript.Domain
             }
         }
 
-        public List<IMyFunctionalBlock> ControlledBlocks => controlledBlocks;
-        public List<IMyFunctionalBlock> ControlledToolBlocks => controlledToolBlocks;
+        List<IMyFunctionalBlock> ControlledBlocks => controlledBlocks;
+        List<IMyFunctionalBlock> ControlledToolBlocks => controlledToolBlocks;
         public List<IMyShipConnector> Connectors => connectors;
-        public List<IMyGasTank> Tanks => tanks;
+        List<IMyGasTank> Tanks => tanks;
         public List<IMyGasTank> H2Tanks => h2Tanks;
         public List<IMyBatteryBlock> Batteries => batteries;
         public List<IMyRadioAntenna> Antennas => antennas;
@@ -833,45 +864,43 @@ namespace IngameScript.Domain
         public List<IMyThrust> BreakingThrusters => breakingThrusters;
         public List<IMyThrust> ForwardThrusters => forwardThrusters;
         public List<IMyThrust> UpwardThrusters => upwardThrusters;
-        public List<IMyThrust> IonThrusters => ionThrusters;
-        public List<IMyThrust> AtmoThrusters => atmoThrusters;
-        public List<IMyThrust> HydroThrusters => hydroThrusters;
+        List<IMyThrust> IonThrusters => ionThrusters;
+        List<IMyThrust> AtmoThrusters => atmoThrusters;
+        List<IMyThrust> HydroThrusters => hydroThrusters;
         public List<IMyGyro> Gyros => gyros;
         public List<IMyLandingGear> Gears => gears;
         public IMyCameraBlock RayCamera => rayCamera;
         public List<IMyTextSurface> Lcds1 => lcds1;
         public List<IMyTextSurface> Lcds2 => lcds2;
         public List<IMyTextSurface> LcdsMenu => lcdsMenu;
-
-        public List<IMyTextSurface> Surfaces => surfaces;
         public StringBuilder ErrorMessage => errorMessage;
 
         public void GetSameConstructBlocks<T>(List<T> list, string __ignoreTag = "") where T : class, IMyTerminalBlock
         {
             list.Clear();
-            bool hasIgnore = !string.IsNullOrEmpty(__ignoreTag);
+            var hasIgnore = !Hlp.E(__ignoreTag);
             GridTS.GetBlocksOfType(list, block =>
                 block.IsSameConstructAs(Me)
-                && (!hasIgnore || !block.CustomName.Contains(__ignoreTag))
-                && (!hasIgnore || !block.CustomData.Contains(__ignoreTag))
+                && (!hasIgnore || !Hlp.Has(block.CustomName, __ignoreTag))
+                && (!hasIgnore || !Hlp.Has(block.CustomData, __ignoreTag))
             );
         }
 
         public void GetOwnGridBlocks<T>(List<T> list, string __ignoreTag = "") where T : class, IMyTerminalBlock
         {
             list.Clear();
-            bool hasIgnore = !string.IsNullOrEmpty(__ignoreTag);
+            var hasIgnore = !Hlp.E(__ignoreTag);
             GridTS.GetBlocksOfType(list, block =>
                 block.CubeGrid == Me.CubeGrid
-                && (!hasIgnore || !block.CustomName.Contains(__ignoreTag))
-                && (!hasIgnore || !block.CustomData.Contains(__ignoreTag))
+                && (!hasIgnore || !Hlp.Has(block.CustomName, __ignoreTag))
+                && (!hasIgnore || !Hlp.Has(block.CustomData, __ignoreTag))
             );
         }
 
 
         public bool IsAnyConnectorConnected()
         {
-            foreach (IMyShipConnector connector in Connectors)
+            foreach (var connector in Connectors)
             {
                 if (connector.Status == MyShipConnectorStatus.Connected)
                     return true;
@@ -882,24 +911,20 @@ namespace IngameScript.Domain
         public void SetBlocks(bool enabled, out bool isDockMode)
         {
             //Always turn tools OFF when dock/undock
-            ControlledToolBlocks.ForEach(b => b.Enabled = false);
+            ControlledToolBlocks.ForEach(b => { if (b.Enabled) b.Enabled = false; });
 
             //Toggle other blocks when dock/undock
-            ControlledBlocks.ForEach(b => b.Enabled = enabled);
+            ControlledBlocks.ForEach(b => { if (b.Enabled != enabled) b.Enabled = enabled; });
 
             isDockMode = !enabled;
         }
-
-        public void KillThrusters() => KillThrusters(thrusters);
         public void KillThrusters(List<IMyThrust> thrusters) => thrusters.ForEach(b => b.Enabled = false);
-
-        public void ResetThrusters() => ResetThrusters(thrusters);
         public void ResetThrusters(List<IMyThrust> thrusters)
         {
             for (int i = 0; i < thrusters.Count; i++)
             {
-                IMyThrust t = thrusters[i];
-                if (t == null || t.Closed)
+                var t = thrusters[i];
+                if (Hlp.D(t))
                     continue;
                 t.ThrustOverridePercentage = 0f;
                 t.Enabled = true;
@@ -920,7 +945,7 @@ namespace IngameScript.Domain
 
         public void StockpileTanks(bool stockpile)
         {
-            foreach (IMyGasTank tank in Tanks)
+            foreach (var tank in Tanks)
             {
                 if (tank != null && tank.IsFunctional)
                     tank.Stockpile = stockpile;
@@ -932,7 +957,7 @@ namespace IngameScript.Domain
             if (BackupBattery != null)
             {
                 BackupBattery.ChargeMode = ChargeMode.Auto;
-                foreach (IMyBatteryBlock battery in Batteries) battery.ChargeMode = ChargeMode.Recharge;
+                foreach (var battery in Batteries) battery.ChargeMode = ChargeMode.Recharge;
             }
         }
 
@@ -941,22 +966,18 @@ namespace IngameScript.Domain
             if (BackupBattery != null)
                 BackupBattery.ChargeMode = ChargeMode.Recharge;
 
-            foreach (IMyBatteryBlock battery in Batteries)
-            {
+            foreach (var battery in Batteries)
                 battery.ChargeMode = ChargeMode.Auto;
-            }
         }
-
-        public void CleanSurfaces() => CleanSurfaces(surfaces);
-        public void CleanSurfaces(List<IMyTextSurface> lcds)
+        void CleanSurfaces(List<IMyTextSurface> lcds)
         {
             if (PaintAsText)
                 return;
 
-            foreach (IMyTextSurface lcd in lcds)
+            foreach (var lcd in lcds)
             {
-                lcd.ContentType = ContentType.SCRIPT;
-                lcd.Script = "";
+                if (lcd.ContentType != ContentType.SCRIPT) lcd.ContentType = ContentType.SCRIPT;
+                if (lcd.Script != "") lcd.Script = "";
             }
         }
     }
