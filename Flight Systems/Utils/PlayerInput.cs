@@ -40,12 +40,22 @@ namespace IngameScript.Utils
         // the occupied seat only drives the menu. Call this only while that hold is on.
         public void HoldSeat(List<IMyShipController> controllers)
         {
+            // A spare cockpit is preferred as main. A remote is main only when no spare cockpit exists,
+            // so a remote later in the list cannot take main away from the cockpit.
+            bool spareCockpit = false;
             foreach (var block in controllers)
             {
                 if (block.IsUnderControl)
                     this.controller = block;
-                else
-                    SetMain(block, true);
+                else if (block is IMyCockpit)
+                    spareCockpit = true;
+            }
+            foreach (var block in controllers)
+            {
+                if (block.IsUnderControl)
+                    continue;
+                SetThrusters(block, true);
+                SetMain(block, !spareCockpit || block is IMyCockpit);
             }
             PrepareController();
         }

@@ -222,6 +222,10 @@ namespace IngameScript
 
             ReleaseMenuSeatHold();
 
+            // Keep the hold every tick while the menu or the key hold owns the seat (same as TargetControl).
+            if (menuToggle || menuSeatHold)
+                HoldMenuSeat();
+
             if (dockWarning)
             {
                 dockWarningTicks++;
