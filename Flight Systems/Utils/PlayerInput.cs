@@ -38,6 +38,7 @@ namespace IngameScript.Utils
 
         // Every empty controller becomes main so scripts (GPS/cnav/dampeners) keep flying the ship while
         // the occupied seat only drives the menu. Call this only while that hold is on.
+        // The seated cockpit keeps ControlThrusters on (off kills dampeners). Another controller being main locks its input.
         public void HoldSeat(List<IMyShipController> controllers)
         {
             // A spare cockpit is preferred as main. A remote is main only when no spare cockpit exists,
@@ -54,18 +55,11 @@ namespace IngameScript.Utils
             {
                 if (block.IsUnderControl)
                     continue;
-                SetThrusters(block, true);
-                SetMain(block, !spareCockpit || block is IMyCockpit);
+                if (!block.ControlThrusters) SetThrusters(block, true);
+                var main = !spareCockpit || block is IMyCockpit;
+                if (block.IsMainCockpit != main)
+                    SetMain(block, main);
             }
-            PrepareController();
-        }
-
-        void PrepareController()
-        {
-            if (controller == null)
-                return;
-            SetThrusters(controller, false);
-            SetWheels(controller, false);
         }
 
         public void ResetControllers(List<IMyShipController> controllers)
