@@ -359,7 +359,7 @@ namespace IngameScript.Domain
             foreach (var block in lcdProviders)
             {
                 var panel = block as IMyTextPanel;
-                if (panel != null)
+                if (panel != null && !panel.Enabled)
                     panel.Enabled = true;
             }
         }
@@ -560,7 +560,7 @@ namespace IngameScript.Domain
                     continue;
 
                 var panel = block as IMyTextPanel;
-                if (panel != null)
+                if (panel != null && !panel.Enabled)
                     panel.Enabled = true;
                 for (int i = 0; i < provider.SurfaceCount; i++)
                 {
@@ -581,10 +581,10 @@ namespace IngameScript.Domain
             var fg = ic.LcdFontColor;
 
             // Do not toggle ContentType: TEXT→SCRIPT→restore blanks cockpit/PB sprite surfaces.
-            s.BackgroundColor = bg;
-            s.FontColor = fg;
-            s.ScriptBackgroundColor = bg;
-            s.ScriptForegroundColor = fg;
+            if (s.BackgroundColor != bg) s.BackgroundColor = bg;
+            if (s.FontColor != fg) s.FontColor = fg;
+            if (s.ScriptBackgroundColor != bg) s.ScriptBackgroundColor = bg;
+            if (s.ScriptForegroundColor != fg) s.ScriptForegroundColor = fg;
         }
 
         void AddAllSurfaces(IMyTextSurfaceProvider provider, List<IMyTextSurface> dest, bool setupSurface)
@@ -627,11 +627,11 @@ namespace IngameScript.Domain
                 return surface;
             }
 
-            surface.ContentType = ContentType.SCRIPT;
-            surface.Script = "";
-            surface.Font = "DEBUG";
-            surface.FontSize = fontSize;
-            surface.Alignment = TextAlignment.LEFT;
+            if (surface.ContentType != ContentType.SCRIPT) surface.ContentType = ContentType.SCRIPT;
+            if (surface.Script != "") surface.Script = "";
+            if (surface.Font != "DEBUG") surface.Font = "DEBUG";
+            if (surface.FontSize != fontSize) surface.FontSize = fontSize;
+            if (surface.Alignment != TextAlignment.LEFT) surface.Alignment = TextAlignment.LEFT;
             return surface;
         }
 
@@ -910,10 +910,10 @@ namespace IngameScript.Domain
         public void SetBlocks(bool enabled, out bool isDockMode)
         {
             //Always turn tools OFF when dock/undock
-            ControlledToolBlocks.ForEach(b => b.Enabled = false);
+            ControlledToolBlocks.ForEach(b => { if (b.Enabled) b.Enabled = false; });
 
             //Toggle other blocks when dock/undock
-            ControlledBlocks.ForEach(b => b.Enabled = enabled);
+            ControlledBlocks.ForEach(b => { if (b.Enabled != enabled) b.Enabled = enabled; });
 
             isDockMode = !enabled;
         }
@@ -975,8 +975,8 @@ namespace IngameScript.Domain
 
             foreach (var lcd in lcds)
             {
-                lcd.ContentType = ContentType.SCRIPT;
-                lcd.Script = "";
+                if (lcd.ContentType != ContentType.SCRIPT) lcd.ContentType = ContentType.SCRIPT;
+                if (lcd.Script != "") lcd.Script = "";
             }
         }
     }
