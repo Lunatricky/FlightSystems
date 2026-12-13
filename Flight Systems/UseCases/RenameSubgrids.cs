@@ -6,8 +6,6 @@ namespace IngameScript
 {
     class RenameSubgrids
     {
-        static List<long> blockIds = new List<long>();
-
         static public void GetSubgridsAndRename(IMyGridTerminalSystem gridTerminalSystem, IMyCubeGrid mainGrid)
         {
             var baseName = mainGrid.CustomName;
@@ -18,10 +16,9 @@ namespace IngameScript
 
             gridTerminalSystem.GetBlocksOfType(allBlocks);
 
+            // The main grid is the start even when it is static. Other static grids are never added.
+            connectedGrids.Add(mainGrid);
             CollectConnectedGrids(mainGrid, connectedGrids, allBlocks);
-
-            if (connectedGrids == null || connectedGrids.Count == 0)
-                return;
 
             // Remove the main grid itself
             connectedGrids.Remove(mainGrid);
@@ -30,34 +27,38 @@ namespace IngameScript
             int counter = 1;
             foreach (var subGrid in connectedGrids)
             {
-                if (subGrid == null || subGrid == mainGrid)
+                if (subGrid == null || subGrid == mainGrid || subGrid.IsStatic)
                     continue;
                 subGrid.CustomName = baseName + " - Sub " + counter;
                 counter++;
             }
         }
 
+        // Walks rotors, hinges and pistons both ways: base -> top and top -> base.
+        // Wheel suspensions are skipped. A static grid is neither added nor walked through,
+        // so a ship attached to a station by a rotor head does not rename the station or
+        // other ships docked to it.
         static void CollectConnectedGrids(IMyCubeGrid current, HashSet<IMyCubeGrid> visited, List<IMyMechanicalConnectionBlock> allBlocks)
         {
-            if (current == null || visited.Contains(current))
-                return;
-
-            visited.Add(current);
-
             for (int i = 0; i < allBlocks.Count; i++)
             {
                 var block = allBlocks[i];
-                if (Hlp.D(block))
-                    continue;
-                if (block.CubeGrid != current)
-                    continue;
-                if (block.TopGrid == null)
-                    continue;
-                if (blockIds.Contains(block.EntityId))
+                if (Hlp.D(block) || block is IMyMotorSuspension)
                     continue;
 
-                blockIds.Add(block.EntityId);
-                CollectConnectedGrids(block.TopGrid, visited, allBlocks);
+                IMyCubeGrid next;
+                if (block.CubeGrid == current)
+                    next = block.TopGrid;
+                else if (block.TopGrid == current)
+                    next = block.CubeGrid;
+                else
+                    continue;
+
+                if (next == null || next.IsStatic || visited.Contains(next))
+                    continue;
+
+                visited.Add(next);
+                CollectConnectedGrids(next, visited, allBlocks);
             }
         }
     }
