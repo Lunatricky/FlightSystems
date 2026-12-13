@@ -2315,10 +2315,10 @@ namespace IngameScript
             var tag = ic.IgnoreTag;
             if (Hlp.E(tag))
                 return false;
-            if (gear.CustomName != null && gear.CustomName.Contains(tag))
+            if (gear.CustomName != null && Hlp.Has(gear.CustomName, tag))
                 return true;
             var data = gear.CustomData;
-            return data != null && data.Contains(tag);
+            return data != null && Hlp.Has(data, tag);
         }
 
         // A locked gear counts when it is in the Dock trigger group, or it is not in that group and still has the tag.

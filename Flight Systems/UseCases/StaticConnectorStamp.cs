@@ -237,7 +237,7 @@ namespace IngameScript
         {
             for (int c = 0; c < line.Length; c++)
             {
-                if (data[start + c] != line[c])
+                if (char.ToUpperInvariant(data[start + c]) != char.ToUpperInvariant(line[c]))
                     return false;
             }
             return true;
@@ -263,7 +263,7 @@ namespace IngameScript
                 int nl = data.IndexOf('\n', i), end = nl < 0 ? data.Length : nl, contentEnd = end;
                 if (contentEnd > i && data[contentEnd - 1] == '\r')
                     contentEnd--;
-                if (contentEnd - i == line.Length && data.Substring(i, line.Length) == line)
+                if (contentEnd - i == line.Length && string.Compare(data, i, line, 0, line.Length, Hlp.OC) == 0)
                 {
                     if (nl < 0)
                     {

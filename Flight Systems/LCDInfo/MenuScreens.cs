@@ -1179,10 +1179,10 @@ namespace IngameScript
         {
             if (Hlp.E(tag))
                 return false;
-            if (block.CustomName != null && block.CustomName.Contains(tag))
+            if (block.CustomName != null && Hlp.Has(block.CustomName, tag))
                 return true;
             var data = block.CustomData;
-            return data != null && data.Contains(tag);
+            return data != null && Hlp.Has(data, tag);
         }
 
         void FillGearGroup(GridContext gc, string groupName)
@@ -1424,7 +1424,7 @@ namespace IngameScript
         static void AppendTag(IMyTerminalBlock block, string tag)
         {
             var name = block.CustomName ?? "";
-            if (name.Contains(tag))
+            if (Hlp.Has(name, tag))
                 return;
             if (name.Length == 0)
                 block.CustomName = tag;
@@ -1436,7 +1436,7 @@ namespace IngameScript
         {
             var name = block.CustomName ?? "";
             var changed = false;
-            int at = name.IndexOf(tag);
+            int at = name.IndexOf(tag, Hlp.OC);
             while (at >= 0)
             {
                 int cut = at, len = tag.Length;
@@ -1447,7 +1447,7 @@ namespace IngameScript
                 }
                 name = name.Remove(cut, len);
                 changed = true;
-                at = name.IndexOf(tag);
+                at = name.IndexOf(tag, Hlp.OC);
             }
             if (changed)
                 block.CustomName = name;

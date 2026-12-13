@@ -14,5 +14,8 @@ namespace IngameScript
 
         // null or closed block
         public static bool D(IMyEntity e) => e == null || e.Closed;
+
+        // Case-insensitive tag check (block names and Custom Data). Read-only: never rewrites text.
+        public static bool Has(string s, string t) => s != null && !string.IsNullOrEmpty(t) && s.IndexOf(t, OC) >= 0;
     }
 }

@@ -234,7 +234,7 @@ namespace IngameScript.Domain
                     continue;
 
                 var name = cam.CustomName ?? "";
-                if (!Hlp.E(tag) && name.Contains(tag))
+                if (!Hlp.E(tag) && Hlp.Has(name, tag))
                 {
                     rayCamera = cam;
                     break;
@@ -263,7 +263,7 @@ namespace IngameScript.Domain
                 if (Hlp.D(cam) || !cam.Enabled || !cam.IsFunctional)
                     continue;
                 var name = cam.CustomName ?? "";
-                if (!name.Contains(tag))
+                if (!Hlp.Has(name, tag))
                     continue;
                 if (cam.WorldMatrix.Forward.Dot(down) + 1e-3 >= Math.Cos(cam.RaycastConeLimit))
                     return cam;
@@ -377,7 +377,7 @@ namespace IngameScript.Domain
                     continue;
 
                 var name = block.CustomName ?? "";
-                if (Hlp.E(cockpitTag) || !name.Contains(cockpitTag))
+                if (Hlp.E(cockpitTag) || !Hlp.Has(name, cockpitTag))
                     continue;
 
                 seenCockpits.Add(cockpit.EntityId);
@@ -409,7 +409,7 @@ namespace IngameScript.Domain
                 var cockpit = block as IMyCockpit;
                 if (cockpit != null)
                 {
-                    if (!Hlp.E(cockpitTag) && name.Contains(cockpitTag))
+                    if (!Hlp.E(cockpitTag) && Hlp.Has(name, cockpitTag))
                     {
                         seenCockpits.Add(cockpit.EntityId);
                         BindTaggedCockpit(cockpit);
@@ -417,9 +417,9 @@ namespace IngameScript.Domain
                     continue;
                 }
 
-                var tagged1 = !Hlp.E(lcd1Tag) && name.Contains(lcd1Tag);
-                var tagged2 = !Hlp.E(lcd2Tag) && name.Contains(lcd2Tag);
-                var taggedS = !Hlp.E(lcdMenuTag) && name.Contains(lcdMenuTag);
+                var tagged1 = !Hlp.E(lcd1Tag) && Hlp.Has(name, lcd1Tag);
+                var tagged2 = !Hlp.E(lcd2Tag) && Hlp.Has(name, lcd2Tag);
+                var taggedS = !Hlp.E(lcdMenuTag) && Hlp.Has(name, lcdMenuTag);
 
                 if (tagged1 || tagged2 || taggedS)
                 {
@@ -556,7 +556,7 @@ namespace IngameScript.Domain
             {
                 var block = (IMyTerminalBlock)provider;
                 string name = block.CustomName ?? "", data = block.CustomData ?? "";
-                if (!Hlp.E(ignoreTag) && (name.Contains(ignoreTag) || data.Contains(ignoreTag)) && block != Me)
+                if (!Hlp.E(ignoreTag) && (Hlp.Has(name, ignoreTag) || Hlp.Has(data, ignoreTag)) && block != Me)
                     continue;
 
                 var panel = block as IMyTextPanel;
@@ -724,7 +724,7 @@ namespace IngameScript.Domain
             var OverrideBlocks = new List<IMyFunctionalBlock>();
             GridTS.GetBlocksOfType(OverrideBlocks, block =>
                 block.IsSameConstructAs(Me) && (!block.CustomData.Contains("Flight Systems")) &&
-                (block.CustomName.Contains(overrideBlockTag) || block.CustomData.Contains(overrideBlockTag))
+                (Hlp.Has(block.CustomName, overrideBlockTag) || Hlp.Has(block.CustomData, overrideBlockTag))
                 //TODO improve this!
             );
             return OverrideBlocks;
@@ -765,9 +765,9 @@ namespace IngameScript.Domain
 
             GridTS.GetBlocksOfType(tempList, tempBlock =>
                 tempBlock.IsSameConstructAs(Me) &&
-                !tempBlock.CustomName.Contains(ignoreTag) &&
-                !tempBlock.CustomData.Contains(ignoreTag) &&
-                !tempBlock.CustomName.Contains(lcdMenuTag)
+                !Hlp.Has(tempBlock.CustomName, ignoreTag) &&
+                !Hlp.Has(tempBlock.CustomData, ignoreTag) &&
+                !Hlp.Has(tempBlock.CustomName, lcdMenuTag)
             );
 
             foreach (var block in tempList)
@@ -916,8 +916,8 @@ namespace IngameScript.Domain
             var hasIgnore = !Hlp.E(__ignoreTag);
             GridTS.GetBlocksOfType(list, block =>
                 block.IsSameConstructAs(Me)
-                && (!hasIgnore || !block.CustomName.Contains(__ignoreTag))
-                && (!hasIgnore || !block.CustomData.Contains(__ignoreTag))
+                && (!hasIgnore || !Hlp.Has(block.CustomName, __ignoreTag))
+                && (!hasIgnore || !Hlp.Has(block.CustomData, __ignoreTag))
             );
         }
 
@@ -927,8 +927,8 @@ namespace IngameScript.Domain
             var hasIgnore = !Hlp.E(__ignoreTag);
             GridTS.GetBlocksOfType(list, block =>
                 block.CubeGrid == Me.CubeGrid
-                && (!hasIgnore || !block.CustomName.Contains(__ignoreTag))
-                && (!hasIgnore || !block.CustomData.Contains(__ignoreTag))
+                && (!hasIgnore || !Hlp.Has(block.CustomName, __ignoreTag))
+                && (!hasIgnore || !Hlp.Has(block.CustomData, __ignoreTag))
             );
         }
 
